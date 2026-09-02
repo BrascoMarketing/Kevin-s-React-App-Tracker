@@ -103,8 +103,8 @@ function App() {
   }, [categoryOrder]);
 
   useEffect(() => {
-      console.log("Loaded exercises:", exercises);
-    }, [exercises]);
+    console.log("Loaded exercises:", exercises);
+  }, [exercises]);
 
   const viewedLogs = exerciseLogs.filter(log =>
     new Date(log.date).toDateString() === viewedKey
@@ -197,8 +197,8 @@ return (
     </div>
     )}
 
-    {/* Box 3 */}
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
+    {/* Box 3 - Updated to two columns wide (was 1) */}
+    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg lg:col-span-2">
       <h2 className="text-white text-xl font-bold">Total Volume</h2>
       <h3 className="text-gray-500 text-xs font-bold mb-4">(Reps x Weight)</h3>
       <VolumeChart logs={exerciseLogs} />
