@@ -161,17 +161,71 @@ function getCategoryForDate(date) {
   return savedSchedule[dayName] || "Rest";
 }
 
+function ExerciseHistory({ id, logs }) {
+  return (
+    <div id={id} className="mb-4 rounded border border-gray-700 bg-gray-800 p-3 text-sm">
+      <h4 className="mb-2 font-semibold">Recent Sessions</h4>
+      {logs.length === 0 ? (
+        <p className="text-gray-300">No sessions logged yet.</p>
+      ) : (
+        <ol className="divide-y divide-gray-700">
+          {logs.slice(0, 5).map((log) => (
+            <li key={log.id} className="py-2">
+              <p className="font-medium">
+                {new Date(log.date).toLocaleDateString("en-US", {
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </p>
+              {log.sets.length > 0 ? (
+                <ul className="text-gray-300">
+                  {log.sets.map((set, index) => (
+                    <li key={index}>Set {index + 1}: {set.reps} reps @ {set.weight} lbs</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-gray-300">No sets logged.</p>
+              )}
+              {log.note && (
+                <p className="mt-1 whitespace-pre-wrap break-words text-gray-300">
+                  <strong>Note:</strong> {log.note}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 export default function DayView({ exercises, categoryOrder, viewedDate, setViewedDate, setExerciseLogs }) {
   const [exerciseStates, setExerciseStates] = useState({});
+  const [openHistoryKey, setOpenHistoryKey] = useState(null);
   const viewedCategory = getCategoryForDate(viewedDate);
   const exerciseIdsForToday = categoryOrder[viewedCategory] || [];
   const exercisesForToday = exerciseIdsForToday.map((id) => exercises[id]).filter(Boolean);
   const savedLogs = loadExerciseLogs();
-
-  const getLastLogForExercise = (exerciseId) => {
-    const logs = savedLogs.filter((log) => log.exerciseId === exerciseId).sort((a, b) => b.date - a.date);
-    return logs[0] || null;
-  };
+  const viewedDay = viewedDate.toDateString();
+  const scheduledExerciseIds = new Set(
+    viewedCategory === "Rest" ? [] : exercisesForToday.map((exercise) => exercise.id)
+  );
+  const otherNotes = savedLogs.filter((log) =>
+    log.note && new Date(log.date).toDateString() === viewedDay &&
+    !scheduledExerciseIds.has(log.exerciseId)
+  );
+  const otherWorkoutNotes = otherNotes.length > 0 && (
+    <section className="mt-4 text-white">
+      <h3 className="font-semibold mb-2">Workout Notes</h3>
+      {otherNotes.map((log) => (
+        <div key={log.exerciseId} className="mb-2">
+          <strong>{log.name}</strong>
+          <p className="whitespace-pre-wrap break-words">{log.note}</p>
+        </div>
+      ))}
+    </section>
+  );
 
   const [isToggled, setIsToggled] = useState(false);
   const [isShowSets, setIsShowSets] = useState(false);
@@ -187,7 +241,12 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
     const initialStates = {};
     savedLogs.forEach((log) => {
       const dayKey = getExerciseDayKey(log.exerciseId, new Date(log.date));
-      initialStates[dayKey] = { sets: log.sets, completed: log.completed, completedDate: log.date };
+      initialStates[dayKey] = {
+        sets: log.sets,
+        completed: log.completed,
+        completedDate: log.date,
+        note: log.note,
+      };
     });
     setExerciseStates(initialStates);
   }, [viewedDate]);
@@ -202,7 +261,7 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
       ) : (
         <p>No workout data available for this week. Enjoy your rest day!</p>
       )}
-      
+      {otherWorkoutNotes}
     </div>
   );
 }
@@ -231,7 +290,12 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
             {exercisesForToday.map((ex) => {
               const stateKey = getExerciseDayKey(ex.id, viewedDate);
               const currentState = exerciseStates[stateKey] || { sets: [], completed: false };
-              const lastLog = getLastLogForExercise(ex.id);
+              const exerciseLogs = savedLogs
+                .filter((log) => log.exerciseId === ex.id)
+                .sort((a, b) => b.date - a.date);
+              const lastLog = exerciseLogs[0];
+              const historyId = `exercise-history-${stateKey}`;
+              const historyOpen = openHistoryKey === stateKey;
 
               return (
                 <div
@@ -240,12 +304,26 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
                     currentState.completed ? 'completed-exercise' : ''
                   }`}
                 >
-                  <h3 className="font-semibold mb-1 text-xl text-green-400">{ex.name}</h3>
+                  <h3 className="font-semibold mb-1 text-xl text-green-400">
+                    <button
+                      type="button"
+                      aria-expanded={historyOpen}
+                      aria-controls={historyOpen ? historyId : undefined}
+                      className="flex flex-wrap items-baseline gap-x-2 text-left hover:underline"
+                      onClick={() => setOpenHistoryKey(historyOpen ? null : stateKey)}
+                    >
+                      {ex.name}
+                      <span className="text-xs font-normal text-gray-300">
+                        {historyOpen ? "Hide history" : "View history"}
+                      </span>
+                    </button>
+                  </h3>
+                  {historyOpen && <ExerciseHistory id={historyId} logs={exerciseLogs} />}
                   <p className="text-md  mb-4 target-sets">Target Sets: <span className="text-green-400"><strong>{ex.targetSets || 3}</strong></span></p>                
                   <LineChart exerciseId={ex.id} exerciseName={ex.name} savedLogs={savedLogs} />
                   
 
-                  {lastLog && lastLog.sets.length > 0 && (
+                  {lastLog && (lastLog.sets.length > 0 || lastLog.note) && (
                     <div className="text-sm text-gray-400 mb-4 last-logged">
                       <strong>Last Logged:</strong>{" "}
                       {lastLog.sets.map((set, i) => (
@@ -253,6 +331,9 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
                           {set.reps} reps @ {set.weight} lbs{i < lastLog.sets.length - 1 ? " " : ""}
                         </span>
                       ))}
+                      {lastLog.note && (
+                        <p className="mt-1 whitespace-pre-wrap break-words">{lastLog.note}</p>
+                      )}
                     </div>
                   )}
 
@@ -286,13 +367,39 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
                     ))}
                   </ul>
 
+                  {currentState.completed ? (
+                    currentState.note && (
+                      <div className="mb-2 text-sm">
+                        <strong>Workout Note</strong>
+                        <p className="whitespace-pre-wrap break-words">{currentState.note}</p>
+                      </div>
+                    )
+                  ) : (
+                    <label className="block mb-2 text-sm">
+                      Workout Note <span className="text-gray-400">(optional)</span>
+                      <textarea
+                        aria-label={`Workout note for ${ex.name}`}
+                        className="block w-full mt-1 rounded border border-gray-600 bg-gray-800 p-2 text-white"
+                        rows={2}
+                        value={currentState.note ?? ""}
+                        onChange={(event) => {
+                          setExerciseStates({
+                            ...exerciseStates,
+                            [stateKey]: { ...currentState, note: event.target.value },
+                          });
+                        }}
+                      />
+                    </label>
+                  )}
+
                   {!currentState.completed ? (
                     <button
                       onClick={() => {
                         const newCompleted = !currentState.completed;
+                        const note = currentState.note?.trim() || "";
                         setExerciseStates({
                           ...exerciseStates,
-                          [stateKey]: { ...currentState, completed: newCompleted, completedDate: Date.now() },
+                          [stateKey]: { ...currentState, note, completed: newCompleted, completedDate: Date.now() },
                         });
 
                         if (newCompleted) {
@@ -307,6 +414,7 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
                             type: viewedCategory,
                             date: viewedDate.getTime(),
                             sets: currentState.sets,
+                            ...(note ? { note } : {}),
                             completed: newCompleted,
                             completedDate: Date.now(),
                           };
@@ -342,6 +450,7 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
           </div>
         </div>
       )}
+      {otherWorkoutNotes}
     </div>
   );
 }

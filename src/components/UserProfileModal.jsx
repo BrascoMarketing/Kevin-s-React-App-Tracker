@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { XCircleIcon } from '@heroicons/react/24/outline';
+import { parseCountdownDate } from "../utils/countdown";
 
-export default function UserProfileModal({ onClose, setNotification }) {
+export default function UserProfileModal({ onClose, setNotification, countdownDate, saveCountdownDate }) {
    const [inputWeight, setInputWeight] = useState(() => {
     return localStorage.getItem("userBodyWeight") || "";
   });  
+  const [inputCountdownDate, setInputCountdownDate] = useState(countdownDate);
 
   const handleSave = () => {
     localStorage.setItem("userBodyWeight", inputWeight);
+    saveCountdownDate(inputCountdownDate);
     setNotification("Profile updated successfully!");
     setTimeout(() => setNotification(""), 3000);
     onClose();
@@ -20,7 +23,8 @@ export default function UserProfileModal({ onClose, setNotification }) {
     weeklySchedule: JSON.parse(localStorage.getItem("weeklySchedule") || "{}"),
     exerciseCategories: JSON.parse(localStorage.getItem("exerciseCategories") || "[]"),
     exerciseLogs: JSON.parse(localStorage.getItem("exerciseLogs") || "[]"),
-    userBodyWeight: localStorage.getItem("userBodyWeight") || ""
+    userBodyWeight: localStorage.getItem("userBodyWeight") || "",
+    countdownDate,
   };
 
   // Get current date in YYYYMMDD format
@@ -49,6 +53,11 @@ export default function UserProfileModal({ onClose, setNotification }) {
     reader.onload = (event) => {
       try {
         const importedData = JSON.parse(event.target.result);
+        if (Object.hasOwn(importedData, "countdownDate")) {
+          const date = importedData.countdownDate;
+          if (date !== "" && !parseCountdownDate(date)) throw new Error("Invalid countdown date");
+          saveCountdownDate(date);
+        }
         if (importedData.exercises) localStorage.setItem("exercises", JSON.stringify(importedData.exercises));
         if (importedData.categoryOrder) localStorage.setItem("categoryOrder", JSON.stringify(importedData.categoryOrder));
         if (importedData.weeklySchedule) localStorage.setItem("weeklySchedule", JSON.stringify(importedData.weeklySchedule));
@@ -94,11 +103,29 @@ export default function UserProfileModal({ onClose, setNotification }) {
               onChange={(e) => setInputWeight(e.target.value)}
               className="w-full bg-gray-700 text-white border border-gray-600 rounded p-2"
             />
+            <label className="block font-semibold">
+              Countdown Target Date
+              <input
+                type="date"
+                value={inputCountdownDate}
+                onChange={(e) => setInputCountdownDate(e.target.value)}
+                className="block w-full mt-1 bg-gray-700 text-white border border-gray-600 rounded p-2 [color-scheme:dark]"
+              />
+            </label>
+            {inputCountdownDate && (
+              <button type="button" onClick={() => setInputCountdownDate("")} className="text-sm text-gray-300 underline">
+                Clear countdown date
+              </button>
+            )}
             <div className="flex justify-end space-x-2 mt-2">
               <button onClick={onClose} className="px-3 py-1 rounded bg-gray-600 hover:bg-gray-500">
                 Cancel
               </button>
-              <button onClick={handleSave} className="px-3 py-1 rounded bg-green-600 hover:bg-green-500">
+              <button
+                onClick={handleSave}
+                disabled={inputCountdownDate !== "" && !parseCountdownDate(inputCountdownDate)}
+                className="px-3 py-1 rounded bg-green-600 hover:bg-green-500 disabled:opacity-50"
+              >
                 Save
               </button>
             </div>

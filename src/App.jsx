@@ -14,6 +14,13 @@ import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
 
 function App() {
+  const [countdownDate, setCountdownDate] = useState(() => localStorage.getItem("countdownDate") || "");
+
+  function saveCountdownDate(date) {
+    localStorage.setItem("countdownDate", date);
+    setCountdownDate(date);
+  }
+
   const [weeklySchedule, setWeeklySchedule] = useState(() => {
   const saved = localStorage.getItem("weeklySchedule");
   return saved ? JSON.parse(saved) : {
@@ -161,6 +168,8 @@ return (
           <UserProfileModal
             onClose={() => setIsProfileOpen(false)}
             setNotification={setNotification}
+            countdownDate={countdownDate}
+            saveCountdownDate={saveCountdownDate}
           />
         )}
 
@@ -207,7 +216,7 @@ return (
     {/* Box 4 */}
     <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">      
       <h2 className="text-white text-xl font-bold mb-4">Workout Log</h2>          
-      <CalendarPanel viewedDate={viewedDate} setViewedDate={setViewedDate} logs={exerciseLogs} />
+      <CalendarPanel viewedDate={viewedDate} setViewedDate={setViewedDate} logs={exerciseLogs} countdownDate={countdownDate} />
     </div>
   </div>
 </div>

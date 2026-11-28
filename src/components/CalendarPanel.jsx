@@ -1,13 +1,11 @@
 import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
+import { getCountdownDays } from '../utils/countdown';
 
-export default function CalendarPanel({ viewedDate, setViewedDate, logs }) {
+export default function CalendarPanel({ viewedDate, setViewedDate, logs, countdownDate }) {
   const loggedDates = [...new Set(logs.map(log => new Date(log.date).toDateString()))];
 
-  // Days left to November 18, 2026 (based on the selected viewedDate)
-  const targetDate = new Date('2026-11-18');
-  const msLeft = targetDate - viewedDate;
-  const daysLeft = Math.max(0, Math.floor(msLeft / (1000 * 60 * 60 * 24)));
+  const daysLeft = getCountdownDays(countdownDate, viewedDate);
 
   return (
     <div className="bg-gray-900 text-white rounded-xl p-4">        
@@ -32,15 +30,11 @@ export default function CalendarPanel({ viewedDate, setViewedDate, logs }) {
         />
       </div>
 
-      {/* Creative countdown displayed directly below the calendar */}
-      <div className="mt-0 text-center">        
-        <div className="mt-2 flex items-baseline justify-center gap-2">
-          <span className="text-2xl font-black text-gray-800 tracking-tighter">
-            {daysLeft}
-          </span>
-          <span className="text-lg font-medium text-gray-800/70">days</span>
-        </div>
-      </div>
+      {daysLeft !== null && (
+        <p className="mt-2 text-center text-gray-200">
+          <strong className="text-2xl">{daysLeft}</strong> {daysLeft === 1 ? "day" : "days"} left
+        </p>
+      )}
     </div>
   );
 }
