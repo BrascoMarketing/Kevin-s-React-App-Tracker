@@ -1,4 +1,5 @@
 import { loadExerciseLogs } from "../utils/storage";
+import { getCategoryColor } from "../utils/categoryColors";
 import { useState, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CalendarDaysIcon, PlusIcon, TrashIcon, ArrowUturnLeftIcon, CheckBadgeIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
@@ -39,30 +40,8 @@ function getVolumeDataForExercise(exerciseId, savedLogs) {
 }
 
 // Line chart component
-function LineChart({ exerciseId, exerciseName, savedLogs }) {
+function LineChart({ exerciseId, exerciseName, savedLogs, lineColor }) {
   const { labels, volumes, sets } = getVolumeDataForExercise(exerciseId, savedLogs);
-
-  // Find the type from the most recent log for this exercise
-  const exerciseLog = savedLogs
-    .filter((log) => log.exerciseId === exerciseId)
-    .sort((a, b) => b.date - a.date)[0];
-  const exerciseType = exerciseLog ? exerciseLog.type : "UNKNOWN";
-
-  // Map exercise type to a color
-  const typeToColorMap = {
-    Pull: "#10B981",
-    "Pull Day 1": "#10B981",
-    "Pull Day 2": "#10B981",
-    Push: "#ff6467",
-    "Push Day 1": "#ff6467",
-    "Push Day 2": "#ff6467",
-    Legs: "#3B82F6",
-    "Arms": "#3B82F6",
-    Freestyle: "#F59E0B",
-    UNKNOWN: "#6B7280",
-  };
-
-  const lineColor = typeToColorMap[exerciseType] || typeToColorMap.UNKNOWN;
 
   const data = {
     labels,
@@ -71,7 +50,7 @@ function LineChart({ exerciseId, exerciseName, savedLogs }) {
         label: `Volume (Reps * Weight)`,
         data: volumes,
         borderColor: lineColor,
-        backgroundColor: lineColor.replace(/[^,]+(?=\))/, "0.2"),
+        backgroundColor: lineColor,
         fill: false,
         tension: 0.3,
         pointRadius: 4,
@@ -200,10 +179,12 @@ function ExerciseHistory({ id, logs }) {
   );
 }
 
-export default function DayView({ exercises, categoryOrder, viewedDate, setViewedDate, setExerciseLogs }) {
+export default function DayView({ exercises, exerciseCategories, categoryOrder, viewedDate, setViewedDate, setExerciseLogs }) {
   const [exerciseStates, setExerciseStates] = useState({});
   const [openHistoryKey, setOpenHistoryKey] = useState(null);
   const viewedCategory = getCategoryForDate(viewedDate);
+  const category = exerciseCategories.find(({ name }) => name === viewedCategory);
+  const lineColor = getCategoryColor(viewedCategory, category?.color);
   const exerciseIdsForToday = categoryOrder[viewedCategory] || [];
   const exercisesForToday = exerciseIdsForToday.map((id) => exercises[id]).filter(Boolean);
   const savedLogs = loadExerciseLogs();
@@ -320,7 +301,7 @@ export default function DayView({ exercises, categoryOrder, viewedDate, setViewe
                   </h3>
                   {historyOpen && <ExerciseHistory id={historyId} logs={exerciseLogs} />}
                   <p className="text-md  mb-4 target-sets">Target Sets: <span className="text-green-400"><strong>{ex.targetSets || 3}</strong></span></p>                
-                  <LineChart exerciseId={ex.id} exerciseName={ex.name} savedLogs={savedLogs} />
+                  <LineChart exerciseId={ex.id} exerciseName={ex.name} savedLogs={savedLogs} lineColor={lineColor} />
                   
 
                   {lastLog && (lastLog.sets.length > 0 || lastLog.note) && (

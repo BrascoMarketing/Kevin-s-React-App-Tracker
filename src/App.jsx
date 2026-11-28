@@ -41,23 +41,11 @@ function App() {
   const [notification, setNotification] = useState("");
   const [exerciseCategories, setExerciseCategories] = useState([]);
   const viewedKey = viewedDate.toDateString();
-  const [currentWorkoutType, setCurrentWorkoutType] = useState("");
-
-  // Safely get the category assigned for a given date
-  function getCategoryForDate(date) {
-    const dayName = date.toLocaleDateString("en-US", { weekday: "long" });
-    const savedSchedule = JSON.parse(localStorage.getItem("weeklySchedule") || '{}');
-    return savedSchedule[dayName] || "Rest";
-  }
   useEffect(() => {
     // Load exercise logs
     const logs = loadExerciseLogs();
     setExerciseLogs(logs);
 
-    // Set current workout type based on today's date
-    const today = new Date();
-    const workoutType = getCategoryForDate(today);
-    setCurrentWorkoutType(workoutType);
   }, []);
   
   
@@ -178,6 +166,7 @@ return (
           
           <div className="lg:col-span-2 space-y-4">
             <DayView exercises={exercises}
+              exerciseCategories={exerciseCategories}
               categoryOrder={categoryOrder} // <- this must exist
               viewedDate={viewedDate}
               setViewedDate={setViewedDate}
@@ -202,7 +191,7 @@ return (
     {/* Box 2 */}
     {viewedCategory !== 'Rest' && (
     <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
-      <WorkoutTypeVolumeChart logs={exerciseLogs} workoutType={currentWorkoutType} viewedDate={viewedDate}/>
+      <WorkoutTypeVolumeChart logs={exerciseLogs} viewedDate={viewedDate} exerciseCategories={exerciseCategories} />
     </div>
     )}
 

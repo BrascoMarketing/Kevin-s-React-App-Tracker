@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { PencilIcon } from "@heroicons/react/24/solid";
 import { TrashIcon } from "@heroicons/react/24/solid";
+import { getCategoryColor } from "../utils/categoryColors";
 
 export default function CategoryManager({ setNotification, setCategories, categories, setCategoryOrder }) {  
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -160,7 +161,20 @@ const [renameTargetId, setRenameTargetId] = useState(null);
       ) : (
         <>
           <span>{cat.name}</span>
-          <div className="flex space-x-2">
+          <div className="flex items-center space-x-2">
+            <input
+              type="color"
+              aria-label={`Chart color for ${cat.name}`}
+              title={`Chart color for ${cat.name}`}
+              value={getCategoryColor(cat.name, cat.color)}
+              onChange={(event) => {
+                const color = event.target.value;
+                setCategories((previous) => previous.map((category) =>
+                  category.id === cat.id ? { ...category, color } : category
+                ));
+              }}
+              className="h-8 w-9 cursor-pointer rounded border border-gray-600 bg-zinc-800 p-0.5"
+            />
             <button
               onClick={() => {
                 setRenameTargetId(cat.id);

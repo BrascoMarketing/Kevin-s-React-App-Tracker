@@ -1,9 +1,10 @@
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js';
+import { getCategoryColor } from '../utils/categoryColors';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
 
-export default function WorkoutTypeVolumeChart({ logs, viewedDate }) {
+export default function WorkoutTypeVolumeChart({ logs, viewedDate, exerciseCategories }) {
   // Safely get the weekly schedule from localStorage
   const weeklySchedule = JSON.parse(localStorage.getItem('weeklySchedule') || '{}');
 
@@ -43,21 +44,8 @@ export default function WorkoutTypeVolumeChart({ logs, viewedDate }) {
     return new Date(2025, monthA - 1, dayA) - new Date(2025, monthB - 1, dayB);
   });
 
-  // Map exercise type to a color
-  const typeToColorMap = {
-    Pull: "#10B981",
-    "Pull Day 1": "#10B981",
-    "Pull Day 2": "#10B981",
-    Push: "#ff6467",
-    "Push Day 1": "#ff6467",
-    "Push Day 2": "#ff6467",
-    Legs: "#3B82F6",
-    "Arms": "#3B82F6",
-    Freestyle: "#F59E0B",
-    UNKNOWN: "#6B7280",
-  };
-
-  const lineColor = typeToColorMap[workoutType] || typeToColorMap.UNKNOWN;
+  const category = exerciseCategories.find(({ name }) => name === workoutType);
+  const lineColor = getCategoryColor(workoutType, category?.color);
 
   const data = {
     labels: sortedDates,
