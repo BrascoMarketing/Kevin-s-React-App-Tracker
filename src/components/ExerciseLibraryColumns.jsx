@@ -4,8 +4,7 @@ import {
   Droppable,
   Draggable,
 } from "@hello-pangea/dnd";
-import { PencilIcon, TrashIcon, BookmarkSquareIcon, XCircleIcon } from "@heroicons/react/24/solid";
-import { LockClosedIcon } from "@heroicons/react/24/solid";
+import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
 import ExerciseEditModal from "./ExerciseEditModal";
 
 export default function ExerciseLibraryColumns({
@@ -71,14 +70,20 @@ const handleDeleteExercise = (id) => {
     if (!result.destination) return;
 
     const { source, destination } = result;
-    if (source.droppableId !== destination.droppableId) return;
+    if (source.droppableId !== destination.droppableId || source.index === destination.index) return;
 
     const category = source.droppableId;
-    const reordered = Array.from(categoryOrder[category]);
-    const [moved] = reordered.splice(source.index, 1);
-    reordered.splice(destination.index, 0, moved);
+    setCategoryOrder((previous) => {
+      const reordered = [...(previous[category] || [])];
+      const visibleIndices = reordered.flatMap((id, index) => exercises[id] ? [index] : []);
+      const from = visibleIndices[source.index];
+      const to = visibleIndices[destination.index];
+      if (from === undefined || to === undefined) return previous;
 
-    setCategoryOrder({ ...categoryOrder, [category]: reordered });
+      const [moved] = reordered.splice(from, 1);
+      reordered.splice(to, 0, moved);
+      return { ...previous, [category]: reordered };
+    });
   };
 
   return (
@@ -99,18 +104,13 @@ const handleDeleteExercise = (id) => {
           <Droppable droppableId={category}>
             {(provided) => (
               <ul className="relative space-y-2" {...provided.droppableProps} ref={provided.innerRef}>
-                {(categoryOrder[category] || []).map((id, index) => {
+                {categoryOrder[category].filter((id) => exercises[id]).map((id, index) => {
                   const ex = exercises[id];
-                  if (!ex) return null;
-
-                  const isMultiCategory = ex.type.length > 1;
-                  const isDraggable = !isMultiCategory;
 
                   const exerciseContent = (
                     <div className="flex text-white justify-between items-center w-full">
                       <span>{ex.name}</span>
                       <div className="flex space-x-2">
-                        {isMultiCategory && <LockClosedIcon className="h-4 w-4 text-yellow-400" />}
                         <button onClick={() => setEditingExercise(ex)} className="text-yellow-400">
                           <PencilIcon className="h-4 w-4" />
                         </button>
@@ -121,8 +121,8 @@ const handleDeleteExercise = (id) => {
                     </div>
                   );
 
-                  return isDraggable ? (
-                    <Draggable key={id} draggableId={id} index={index}>
+                  return (
+                    <Draggable key={id} draggableId={JSON.stringify([category, id])} index={index}>
                       {(provided) => (
                         <li
                           ref={provided.innerRef}
@@ -134,13 +134,6 @@ const handleDeleteExercise = (id) => {
                         </li>
                       )}
                     </Draggable>
-                  ) : (
-                    <li
-                      key={id}
-                      className="p-2 border border-gray-700 rounded bg-zinc-800 shadow w-full"
-                    >
-                      {exerciseContent}
-                    </li>
                   );
                 })}
                 {provided.placeholder}
