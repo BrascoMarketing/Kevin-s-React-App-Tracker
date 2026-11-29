@@ -49,7 +49,7 @@ export default function DailyProgressRing({ targetSets, loggedSets, exerciseLogs
 
         <div className="mt-8 text-center text-white">
           <span className="text-sm">Total Volume Today<br /></span>
-          <span className="text-2xl font-semibold text-green-400">
+          <span className="text-xl font-semibold text-green-400">
              {dailyVolume > 0 ? `${dailyVolume.toLocaleString('en-US')} lbs` : 'No volume logged'}
           </span>
         </div>
