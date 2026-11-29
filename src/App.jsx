@@ -203,7 +203,7 @@ return (
     </div>
 
     {/* Box 4 */}
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">      
+    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg lg:col-span-2">
       <h2 className="text-white text-xl font-bold mb-4">Workout Log</h2>          
       <CalendarPanel viewedDate={viewedDate} setViewedDate={setViewedDate} logs={exerciseLogs} countdownDate={countdownDate} />
     </div>
