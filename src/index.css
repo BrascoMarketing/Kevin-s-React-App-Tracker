@@ -14,21 +14,6 @@ body {
 .indi-exercise h3 {
     margin-bottom: 15px;
 }
-.indi-exercise form {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 15px;
-}
-.indi-exercise input {
-    width: 100%;
-    max-width: calc(50% - 68px);
-    border-radius: 0.25rem;
-}
-.indi-exercise button[type=submit] {
-    min-width: 114px;
-    padding-left: 1rem;
-    padding-right: 1rem;
-}
 button.completion {
     display: block;
     margin-right: 0;

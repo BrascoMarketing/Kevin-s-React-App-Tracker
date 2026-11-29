@@ -140,6 +140,10 @@ function getCategoryForDate(date) {
   return savedSchedule[dayName] || "Rest";
 }
 
+function SetNote({ note }) {
+  return note && <p className="whitespace-pre-wrap break-words text-sm text-gray-300">{note}</p>;
+}
+
 function ExerciseHistory({ id, logs }) {
   return (
     <div id={id} className="mb-4 rounded border border-gray-700 bg-gray-800 p-3 text-sm">
@@ -160,7 +164,10 @@ function ExerciseHistory({ id, logs }) {
               {log.sets.length > 0 ? (
                 <ul className="text-gray-300">
                   {log.sets.map((set, index) => (
-                    <li key={index}>Set {index + 1}: {set.reps} reps @ {set.weight} lbs</li>
+                    <li key={index}>
+                      Set {index + 1}: {set.reps} reps @ {set.weight} lbs
+                      <SetNote note={set.note} />
+                    </li>
                   ))}
                 </ul>
               ) : (
@@ -193,8 +200,9 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
     viewedCategory === "Rest" ? [] : exercisesForToday.map((exercise) => exercise.id)
   );
   const otherNotes = savedLogs.filter((log) =>
-    log.note && new Date(log.date).toDateString() === viewedDay &&
-    !scheduledExerciseIds.has(log.exerciseId)
+    new Date(log.date).toDateString() === viewedDay &&
+    !scheduledExerciseIds.has(log.exerciseId) &&
+    (log.note || log.sets.some((set) => set.note))
   );
   const otherWorkoutNotes = otherNotes.length > 0 && (
     <section className="mt-4 text-white">
@@ -202,7 +210,13 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
       {otherNotes.map((log) => (
         <div key={log.exerciseId} className="mb-2">
           <strong>{log.name}</strong>
-          <p className="whitespace-pre-wrap break-words">{log.note}</p>
+          {log.note && <p className="whitespace-pre-wrap break-words">{log.note}</p>}
+          {log.sets.map((set, index) => set.note && (
+            <div key={index}>
+              <span className="text-sm">Set {index + 1}: {set.reps} reps @ {set.weight} lbs</span>
+              <SetNote note={set.note} />
+            </div>
+          ))}
         </div>
       ))}
     </section>
@@ -307,10 +321,11 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                   {lastLog && (lastLog.sets.length > 0 || lastLog.note) && (
                     <div className="text-sm text-gray-400 mb-4 last-logged">
                       <strong>Last Logged:</strong>{" "}
-                      {lastLog.sets.map((set, i) => (
-                        <span key={i}>
-                          {set.reps} reps @ {set.weight} lbs{i < lastLog.sets.length - 1 ? " " : ""}
-                        </span>
+                      {lastLog.sets.map((set, index) => (
+                        <div key={index}>
+                          {set.reps} reps @ {set.weight} lbs
+                          <SetNote note={set.note} />
+                        </div>
                       ))}
                       {lastLog.note && (
                         <p className="mt-1 whitespace-pre-wrap break-words">{lastLog.note}</p>
@@ -320,8 +335,9 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
 
                   {!currentState.completed && (
                     <SetLogger
-                      onAddSet={(reps, weight) => {
-                        const updatedSets = [...currentState.sets, { reps, weight }];
+                      key={stateKey}
+                      onAddSet={(set) => {
+                        const updatedSets = [...currentState.sets, set];
                         setExerciseStates({ ...exerciseStates, [stateKey]: { ...currentState, sets: updatedSets } });
                       }}
                       useBodyweight={ex.useBodyweight}
@@ -331,10 +347,11 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
 
                   <ul className="list-disc list-inside mb-2 sets-done">
                     {currentState.sets.map((set, i) => (
-                      <li key={i} className="flex items-center space-x-2 mb-1">
-                        <span>
+                      <li key={i} className="flex items-start gap-2 mb-1">
+                        <div className="min-w-0">
                           {set.reps} reps @ {set.weight} lbs
-                        </span>
+                          <SetNote note={set.note} />
+                        </div>
                         <button
                           onClick={() => {
                             const updatedSets = currentState.sets.filter((_, index) => index !== i);
@@ -455,20 +472,35 @@ function Navigation({ viewedDate, setViewedDate }) {
 function SetLogger({ onAddSet, useBodyweight, userBodyWeight }) {
   const [reps, setReps] = useState("");
   const [weight, setWeight] = useState(useBodyweight ? userBodyWeight : "");
+  const [note, setNote] = useState("");
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!reps || !weight) return;
-    onAddSet(parseInt(reps), parseFloat(weight));
+    const trimmedNote = note.trim();
+    onAddSet({
+      reps: parseInt(reps),
+      weight: parseFloat(weight),
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+    });
     setReps("");
     setWeight("");
+    setNote("");
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-x-2 mb-2">
-      <input className="bg-gray-700 text-white border border-gray-600 p-1 w-16" type="number" placeholder="Reps" value={reps} onChange={(e) => setReps(e.target.value)} />
-      <input className="bg-gray-700 text-white border border-gray-600 p-1 w-24" type="number" placeholder="Weight" value={weight} onChange={(e) => setWeight(e.target.value)} />
-      <button type="submit" className="flex items-center bg-blue-500 text-white py-1 rounded">
+    <form onSubmit={handleSubmit} className="mb-4 grid grid-cols-2 gap-2">
+      <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Reps" placeholder="Reps" value={reps} onChange={(e) => setReps(e.target.value)} />
+      <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Weight" placeholder="Weight" value={weight} onChange={(e) => setWeight(e.target.value)} />
+      <textarea
+        aria-label="Set note (optional)"
+        placeholder="Set note (optional)"
+        rows={2}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        className="col-span-2 min-w-0 rounded border border-gray-600 bg-gray-700 p-2 text-sm text-white"
+      />
+      <button type="submit" className="col-span-2 flex items-center justify-self-end rounded bg-blue-500 px-3 py-1 text-white">
         <PlusIcon className="h-4 w-4 mr-1" /> Add Set
       </button>
     </form>

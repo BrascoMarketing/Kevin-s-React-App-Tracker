@@ -162,9 +162,9 @@ return (
         )}
 
         {/* First Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           
-          <div className="lg:col-span-2 space-y-4">
+          <div className="min-w-0 space-y-4">
             <DayView exercises={exercises}
               exerciseCategories={exerciseCategories}
               categoryOrder={categoryOrder} // <- this must exist
@@ -173,7 +173,7 @@ return (
               setExerciseLogs={setExerciseLogs} />
           </div>
 
-          <div className="lg:col-span-4">
+          <div className="min-w-0">
   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
     {/* Box 1 */}
     {viewedCategory !== 'Rest' && (
