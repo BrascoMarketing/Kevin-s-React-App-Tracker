@@ -186,8 +186,9 @@ function ExerciseHistory({ id, logs }) {
   );
 }
 
-export default function DayView({ exercises, exerciseCategories, categoryOrder, viewedDate, setViewedDate, setExerciseLogs }) {
+export default function DayView({ exercises, exerciseCategories, categoryOrder, viewedDate, setViewedDate, setExerciseLogs, renderFinish }) {
   const [exerciseStates, setExerciseStates] = useState({});
+  const [bonusSelection, setBonusSelection] = useState({});
   const [openHistoryKey, setOpenHistoryKey] = useState(null);
   const viewedCategory = getCategoryForDate(viewedDate);
   const category = exerciseCategories.find(({ name }) => name === viewedCategory);
@@ -246,9 +247,37 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
     setExerciseStates(initialStates);
   }, [viewedDate]);
 
-  if (viewedCategory === "Rest") {
-  return (
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg text-white h-full">
+  const primaryReady = exercisesForToday.every((exercise) =>
+    exerciseStates[getExerciseDayKey(exercise.id, viewedDate)]?.completed
+  );
+  const dayLogs = savedLogs.filter((log) => new Date(log.date).toDateString() === viewedDay);
+  const recordedBonus = dayLogs.find((log) => log.bonus);
+  const bonusOptions = Object.values(exercises).filter((exercise) =>
+    !scheduledExerciseIds.has(exercise.id) && !dayLogs.some((log) => log.exerciseId === exercise.id && !log.bonus)
+  );
+  const bonusId = recordedBonus?.exerciseId ?? bonusSelection[viewedDay] ?? "";
+  const bonus = primaryReady ? bonusOptions.find((exercise) => exercise.id === bonusId) : null;
+  const workoutExercises = bonus ? [...exercisesForToday, bonus] : exercisesForToday;
+  const bonusPicker = primaryReady && (
+    <div className="mb-3 text-sm text-white">
+      {recordedBonus ? (
+        <p>Bonus exercise: {recordedBonus.name}</p>
+      ) : bonusOptions.length > 0 && (
+        <label className="block">
+          Bonus exercise (optional)
+          <select className="mt-1 block w-full rounded bg-gray-800 p-2" value={bonus?.id ?? ""}
+            onChange={(event) => setBonusSelection({ ...bonusSelection, [viewedDay]: event.target.value })}>
+            <option value="">No bonus exercise</option>
+            {bonusOptions.map((exercise) => <option key={exercise.id} value={exercise.id}>{exercise.name}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+  const bonusReady = !bonus || exerciseStates[getExerciseDayKey(bonus.id, viewedDate)]?.completed;
+
+  const workout = viewedCategory === "Rest" ? (
+    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg text-white flex-1">
       <Navigation viewedDate={viewedDate} setViewedDate={setViewedDate} />
       <h2 className="text-xl font-bold mb-4">Rest Day - Weekly Summary</h2>
       {savedLogs.length > 0 ? (
@@ -258,10 +287,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
       )}
       {otherWorkoutNotes}
     </div>
-  );
-}
-
-  return (
+  ) : (
     <div className="relative bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
       <button className="text-white absolute right-4" onClick={toggleClass}>
         {!isToggled ? <ArrowsPointingOutIcon className="h-4 w-4" /> : <ArrowsPointingInIcon className="h-4 w-4" />}
@@ -277,12 +303,13 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
         </button>
       </div>
 
-      {exercisesForToday.length === 0 ? (
+      {bonusPicker}
+      {workoutExercises.length === 0 ? (
         <p>No exercises assigned for today.</p>
       ) : (
         <div className={`${!isToggled ? 'exercises-wrapper active' : 'exercises-wrapper'} ${!isShowSets ? 'showsetsNo' : 'showsetsYes'}`}>
           <div className="scroll-window">
-            {exercisesForToday.map((ex) => {
+            {workoutExercises.map((ex) => {
               const stateKey = getExerciseDayKey(ex.id, viewedDate);
               const currentState = exerciseStates[stateKey] || { sets: [], completed: false };
               const exerciseLogs = savedLogs
@@ -413,6 +440,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                             date: viewedDate.getTime(),
                             sets: currentState.sets,
                             ...(note ? { note } : {}),
+                            ...(ex.id === bonus?.id || recordedBonus?.exerciseId === ex.id ? { bonus: true } : {}),
                             completed: newCompleted,
                             completedDate: Date.now(),
                           };
@@ -450,6 +478,13 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
       )}
       {otherWorkoutNotes}
     </div>
+  );
+
+  return (
+    <>
+      {workout}
+      {renderFinish(viewedCategory === "Rest" || (primaryReady && bonusReady))}
+    </>
   );
 }
 

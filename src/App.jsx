@@ -10,10 +10,22 @@ import DailyProgressRing from './components/DailyProgressRing';
 import { UserCircleIcon } from "@heroicons/react/24/solid";
 import UserProfileModal from "./components/UserProfileModal";
 import CategoryManager from "./components/CategoryManager";
+import ConditioningSettings from "./components/ConditioningSettings";
+import ConditioningHistory from "./components/ConditioningHistory";
+import WorkoutFinish from "./components/WorkoutFinish";
+import { loadConditioning, loadConditioningLogs } from "./utils/conditioning";
 import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
 
 function App() {
+  const [conditioning, setConditioning] = useState(loadConditioning);
+  const [conditioningLogs, setConditioningLogs] = useState(loadConditioningLogs);
+
+  function saveConditioning(settings) {
+    localStorage.setItem("conditioning", JSON.stringify(settings));
+    setConditioning(settings);
+  }
+
   const [countdownDate, setCountdownDate] = useState(() => localStorage.getItem("countdownDate") || "");
 
   function saveCountdownDate(date) {
@@ -144,7 +156,7 @@ return (
     <div>      
       <div className="fixed inset-0 bg-gradient-to-br from-gray-900 via-zinc-800 to-black"></div>
 
-      <div className="relative z-10 p-12 space-y-4">
+      <div className="relative z-10 p-4 pt-12 sm:p-12 space-y-4">
         <div className="flex justify-end text-gray-200 mb-4">
           <button onClick={() => setIsProfileOpen(true)} className="absolute top-4 right-4">
             <UserCircleIcon className="h-6 w-6 text-white" />
@@ -164,13 +176,18 @@ return (
         {/* First Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           
-          <div className="min-w-0 space-y-4">
+          <div className="flex min-w-0 flex-col gap-4">
             <DayView exercises={exercises}
               exerciseCategories={exerciseCategories}
               categoryOrder={categoryOrder} // <- this must exist
               viewedDate={viewedDate}
               setViewedDate={setViewedDate}
-              setExerciseLogs={setExerciseLogs} />
+              setExerciseLogs={setExerciseLogs}
+              renderFinish={(ready) => (
+                <WorkoutFinish date={viewedDate} weekday={viewedDayName} category={viewedCategory}
+                  strengthLogs={viewedLogs.filter((log) => log.completed)} ready={ready}
+                  settings={conditioning} onLogsChange={setConditioningLogs} />
+              )} />
           </div>
 
           <div className="min-w-0">
@@ -207,6 +224,7 @@ return (
       <h2 className="text-white text-xl font-bold mb-4">Workout Log</h2>          
       <CalendarPanel viewedDate={viewedDate} setViewedDate={setViewedDate} logs={exerciseLogs} countdownDate={countdownDate} />
     </div>
+    <ConditioningHistory logs={conditioningLogs} />
   </div>
 </div>
 
@@ -214,6 +232,8 @@ return (
           
         </div>
         
+        <ConditioningSettings settings={conditioning} onSave={saveConditioning} />
+
         {/* Second Row */}
         <div className="pt-4 space-y-4">
           <ExerciseLibraryColumns

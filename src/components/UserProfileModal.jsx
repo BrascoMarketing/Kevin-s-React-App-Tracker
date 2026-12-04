@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { XCircleIcon } from '@heroicons/react/24/outline';
+import { loadConditioning, loadConditioningLogs, validConditioning, validConditioningLogs } from "../utils/conditioning";
 import { parseCountdownDate } from "../utils/countdown";
 
 export default function UserProfileModal({ onClose, setNotification, countdownDate, saveCountdownDate }) {
@@ -25,6 +26,8 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
     exerciseLogs: JSON.parse(localStorage.getItem("exerciseLogs") || "[]"),
     userBodyWeight: localStorage.getItem("userBodyWeight") || "",
     countdownDate,
+    conditioning: loadConditioning(),
+    conditioningLogs: loadConditioningLogs(),
   };
 
   // Get current date in YYYYMMDD format
@@ -53,6 +56,10 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
     reader.onload = (event) => {
       try {
         const importedData = JSON.parse(event.target.result);
+        const hasSettings = Object.hasOwn(importedData, "conditioning");
+        const hasLogs = Object.hasOwn(importedData, "conditioningLogs");
+        if (hasSettings && !validConditioning(importedData.conditioning)) throw new Error("Invalid conditioning settings");
+        if (hasLogs && !validConditioningLogs(importedData.conditioningLogs)) throw new Error("Invalid conditioning history");
         if (Object.hasOwn(importedData, "countdownDate")) {
           const date = importedData.countdownDate;
           if (date !== "" && !parseCountdownDate(date)) throw new Error("Invalid countdown date");
@@ -64,6 +71,9 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
         if (importedData.exerciseCategories) localStorage.setItem("exerciseCategories", JSON.stringify(importedData.exerciseCategories));
         if (importedData.exerciseLogs) localStorage.setItem("exerciseLogs", JSON.stringify(importedData.exerciseLogs));
         if (importedData.userBodyWeight) localStorage.setItem("userBodyWeight", importedData.userBodyWeight);
+
+        if (hasSettings) localStorage.setItem("conditioning", JSON.stringify(importedData.conditioning));
+        if (hasLogs) localStorage.setItem("conditioningLogs", JSON.stringify(importedData.conditioningLogs));
 
         setNotification("Backup restored successfully! Please refresh to see changes.");
         setTimeout(() => setNotification(""), 3000);
