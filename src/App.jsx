@@ -14,6 +14,9 @@ import ConditioningSettings from "./components/ConditioningSettings";
 import ConditioningHistory from "./components/ConditioningHistory";
 import WorkoutFinish from "./components/WorkoutFinish";
 import { loadConditioning, loadConditioningLogs } from "./utils/conditioning";
+import AssessmentForm from "./components/AssessmentForm";
+import FitnessAssessments from "./components/FitnessAssessments";
+import { availableAssessments, loadAssessments } from "./utils/assessments";
 import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
 
@@ -24,6 +27,24 @@ function App() {
   function saveConditioning(settings) {
     localStorage.setItem("conditioning", JSON.stringify(settings));
     setConditioning(settings);
+  }
+
+  const [assessments, setAssessments] = useState(loadAssessments);
+  const [assessmentEditor, setAssessmentEditor] = useState(null);
+
+  function saveAssessments(data) {
+    localStorage.setItem("assessments", JSON.stringify(data));
+    setAssessments(data);
+  }
+
+  function saveAssessmentEdit(item) {
+    const key = assessmentEditor.kind === "exercise" ? "exercises" : "records";
+    const items = assessments[key];
+    const updated = items.some((existing) => existing.id === item.id)
+      ? items.map((existing) => existing.id === item.id ? item : existing)
+      : [...items, item];
+    saveAssessments({ ...assessments, [key]: updated });
+    setAssessmentEditor(null);
   }
 
   const [countdownDate, setCountdownDate] = useState(() => localStorage.getItem("countdownDate") || "");
@@ -170,13 +191,27 @@ return (
             setNotification={setNotification}
             countdownDate={countdownDate}
             saveCountdownDate={saveCountdownDate}
+            assessments={assessments}
+            saveAssessments={saveAssessments}
           />
+        )}
+
+        {assessmentEditor && (
+          <AssessmentForm editor={assessmentEditor} exercises={assessments.exercises}
+            onSave={saveAssessmentEdit} onClose={() => setAssessmentEditor(null)} />
         )}
 
         {/* First Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           
           <div className="flex min-w-0 flex-col gap-4">
+            {assessments.day === viewedDayName && availableAssessments(assessments.exercises).length > 0 && (
+              <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/10 p-3 text-white">
+                <p className="text-sm">Fitness Assessment day</p>
+                <button className="rounded bg-gray-700 px-3 py-2 text-sm hover:bg-gray-600"
+                  onClick={() => setAssessmentEditor({ kind: "record" })}>Log Assessment</button>
+              </section>
+            )}
             <DayView exercises={exercises}
               exerciseCategories={exerciseCategories}
               categoryOrder={categoryOrder} // <- this must exist
@@ -225,6 +260,7 @@ return (
       <CalendarPanel viewedDate={viewedDate} setViewedDate={setViewedDate} logs={exerciseLogs} countdownDate={countdownDate} />
     </div>
     <ConditioningHistory logs={conditioningLogs} />
+    <FitnessAssessments data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
   </div>
 </div>
 

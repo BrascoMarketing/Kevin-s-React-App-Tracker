@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { XCircleIcon } from '@heroicons/react/24/outline';
-import { loadConditioning, loadConditioningLogs, validConditioning, validConditioningLogs } from "../utils/conditioning";
+import { loadConditioning, loadConditioningLogs, validConditioning, validConditioningLogs, weekdays } from "../utils/conditioning";
+import { validAssessments } from "../utils/assessments";
 import { parseCountdownDate } from "../utils/countdown";
 
-export default function UserProfileModal({ onClose, setNotification, countdownDate, saveCountdownDate }) {
+export default function UserProfileModal({ onClose, setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments }) {
    const [inputWeight, setInputWeight] = useState(() => {
     return localStorage.getItem("userBodyWeight") || "";
   });  
@@ -28,6 +29,7 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
     countdownDate,
     conditioning: loadConditioning(),
     conditioningLogs: loadConditioningLogs(),
+    assessments,
   };
 
   // Get current date in YYYYMMDD format
@@ -57,6 +59,8 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
       try {
         const importedData = JSON.parse(event.target.result);
         const hasSettings = Object.hasOwn(importedData, "conditioning");
+        const hasAssessments = Object.hasOwn(importedData, "assessments");
+        if (hasAssessments && !validAssessments(importedData.assessments)) throw new Error("Invalid assessment data");
         const hasLogs = Object.hasOwn(importedData, "conditioningLogs");
         if (hasSettings && !validConditioning(importedData.conditioning)) throw new Error("Invalid conditioning settings");
         if (hasLogs && !validConditioningLogs(importedData.conditioningLogs)) throw new Error("Invalid conditioning history");
@@ -75,6 +79,8 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
         if (hasSettings) localStorage.setItem("conditioning", JSON.stringify(importedData.conditioning));
         if (hasLogs) localStorage.setItem("conditioningLogs", JSON.stringify(importedData.conditioningLogs));
 
+        if (hasAssessments) saveAssessments(importedData.assessments);
+
         setNotification("Backup restored successfully! Please refresh to see changes.");
         setTimeout(() => setNotification(""), 3000);
         onClose();
@@ -89,7 +95,7 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
 
   return (
     <div className="modal-backdrop fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
-      <div className="relative bg-zinc-900 text-white p-6 rounded-lg space-y-4 w-full max-w-3xl">    
+      <div className="relative max-h-[90vh] overflow-y-auto bg-zinc-900 text-white p-6 rounded-lg space-y-4 w-full max-w-3xl">
 
         <button 
           onClick={onClose} 
@@ -102,7 +108,7 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
         
         <div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-2 gap-20">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8">
 
           <div className="lg:col-span-1 space-y-4">
             <h2 className="text-xl font-bold mb-2">Your Profile</h2>
@@ -161,6 +167,33 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
               />
             </div>
           </div>
+
+          <section className="space-y-3 border-t border-white/20 pt-4 sm:col-span-2">
+            <h2 className="text-xl font-bold">Fitness Assessment Settings</h2>
+            <label className="block font-semibold">
+              Weekly assessment day
+              <select value={assessments.day} onChange={(event) => saveAssessments({ ...assessments, day: event.target.value })}
+                className="mt-1 block w-full rounded border border-gray-600 bg-gray-700 p-2 text-white sm:max-w-xs">
+                <option value="">Off</option>
+                {weekdays.map((day) => <option key={day}>{day}</option>)}
+              </select>
+            </label>
+            <fieldset className="space-y-2">
+              <legend className="mb-2 font-semibold">Enabled assessments</legend>
+              {assessments.exercises.filter((exercise) => !exercise.archived).map((exercise) => (
+                <label key={exercise.id} className="flex items-start gap-2 text-sm">
+                  <input className="mt-1" type="checkbox" checked={exercise.enabled} onChange={(event) => {
+                    const enabled = event.target.checked;
+                    saveAssessments({
+                      ...assessments,
+                      exercises: assessments.exercises.map((item) => item.id === exercise.id ? { ...item, enabled } : item),
+                    });
+                  }} />
+                  <span className="min-w-0 break-words">{exercise.name}</span>
+                </label>
+              ))}
+            </fieldset>
+          </section>
 
         </div>
 
