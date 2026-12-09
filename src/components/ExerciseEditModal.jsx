@@ -11,6 +11,7 @@ export default function ExerciseEditModal({
   const [name, setName] = useState(exercise.name);
   const [targetSets, setTargetSets] = useState(exercise.targetSets || 3);
   const [types, setTypes] = useState(exercise.type || []);
+  const [timed, setTimed] = useState(exercise.timed ?? false);
   const [useBodyweight, setUseBodyweight] = useState(exercise.useBodyweight || false);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export default function ExerciseEditModal({
     targetSets,
     type: updatedTypes,
     useBodyweight,
+    timed,
   };
 
   // Update exercises map
@@ -131,14 +133,22 @@ export default function ExerciseEditModal({
           ))}
         </div>
 
-        <label className="flex items-center space-x-2 mt-2">
+        <label className="block text-sm font-medium text-gray-300">
+          Tracking method
+          <select className="mt-1 block w-full rounded border border-gray-600 bg-gray-700 p-2 text-white"
+            value={timed ? "time" : "weight"} onChange={(event) => setTimed(event.target.value === "time")}>
+            <option value="weight">Reps and weight</option>
+            <option value="time">Hold duration</option>
+          </select>
+        </label>
+        {!timed && <label className="flex items-center space-x-2 mt-2">
           <input
             type="checkbox"
             checked={useBodyweight}
             onChange={(e) => setUseBodyweight(e.target.checked)}
           />
           <span>Use Bodyweight (No Weight Entry Needed)</span>
-        </label>
+        </label>}
 
         <div className="flex justify-end space-x-2 mt-4">
           <button onClick={onClose} className="px-3 py-1 rounded bg-gray-600 hover:bg-gray-500">

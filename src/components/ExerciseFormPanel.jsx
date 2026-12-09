@@ -10,6 +10,7 @@ export default function ExerciseFormPanel({
   const [name, setName] = useState("");
   const [types, setTypes] = useState([]);
   const [targetSetsInput, setTargetSetsInput] = useState(3);
+  const [timed, setTimed] = useState(false);
   const [useBodyweight, setUseBodyweight] = useState(false);
   
   const handleAddExercise = (e) => {
@@ -26,6 +27,7 @@ export default function ExerciseFormPanel({
     type: finalTypes,
     targetSets: targetSetsInput || 3,
     useBodyweight,
+    timed,
   };
 
   // ✅ Update exercises state
@@ -51,6 +53,7 @@ export default function ExerciseFormPanel({
   // ✅ Clear form and notify
   setName("");
   setTypes([]);
+  setTimed(false);
   setNotification(`${name.trim()} added successfully!`);
   setTimeout(() => setNotification(""), 3000);
 };
@@ -97,14 +100,22 @@ export default function ExerciseFormPanel({
           className="bg-zinc-800 text-white border border-gray-700 p-2 pl-2 w-full rounded-md"
           placeholder="e.g., 3"
         />
-        <label className="flex items-center space-x-2 mt-2">
+        <label className="block text-sm font-medium text-gray-300">
+          Tracking method
+          <select className="mt-1 block w-full rounded border border-gray-600 bg-gray-700 p-2 text-white"
+            value={timed ? "time" : "weight"} onChange={(event) => setTimed(event.target.value === "time")}>
+            <option value="weight">Reps and weight</option>
+            <option value="time">Hold duration</option>
+          </select>
+        </label>
+        {!timed && <label className="flex items-center space-x-2 mt-2">
           <input
             type="checkbox"
             checked={useBodyweight}
             onChange={(e) => setUseBodyweight(e.target.checked)}
           />
           <span className="text-white">Use Bodyweight? (No Weight Entry Needed)</span>
-        </label>
+        </label>}
         <button
           className="bg-blue-600 text-white px-2 py-1 rounded w-full"
           type="submit"

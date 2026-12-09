@@ -1,3 +1,4 @@
+import { getWorkoutVolume, hasVolumeSets } from "../utils/workoutSets";
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js';
 import { useState } from 'react';
@@ -13,6 +14,7 @@ export default function VolumeChart() {
 
   // Filter logs based on selected time frame
   const filteredLogs = logs.filter((log) => {
+    if (!hasVolumeSets(log)) return false;
     const logDate = new Date(log.date);
     const now = new Date();
 
@@ -29,7 +31,7 @@ export default function VolumeChart() {
 
   // Calculate total volume for filtered logs
   const totalVolume = filteredLogs.reduce((sum, log) => {
-    const logVolume = log.sets.reduce((setSum, set) => setSum + (set.reps * set.weight), 0);
+    const logVolume = getWorkoutVolume(log.sets);
     return sum + logVolume;
   }, 0);
 
@@ -39,7 +41,7 @@ const volumeByDate = filteredLogs.reduce((acc, log) => {
     month: "numeric",
     day: "numeric",
   }); // Formats as "6/12"
-  const logVolume = log.sets.reduce((setSum, set) => setSum + (set.reps * set.weight), 0);
+  const logVolume = getWorkoutVolume(log.sets);
   acc[date] = (acc[date] || 0) + logVolume;
   return acc;
 }, {});

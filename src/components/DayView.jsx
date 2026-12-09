@@ -1,4 +1,6 @@
 import { loadExerciseLogs } from "../utils/storage";
+import { formatDuration } from "../utils/conditioning";
+import { describeWorkoutSet, getWorkoutVolume, hasVolumeSets, isTimedSet } from "../utils/workoutSets";
 import { getCategoryColor } from "../utils/categoryColors";
 import { useState, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
@@ -9,46 +11,33 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 // Register Chart.js components
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
 
-// Process logs to get volume data for charting
-function getVolumeDataForExercise(exerciseId, savedLogs) {
-  const volumeByDate = {};
-  const setsByDate = {};
-
-  // Filter logs for the specific exercise
-  const exerciseLogs = savedLogs.filter((log) => log.exerciseId === exerciseId);
-
-  // Calculate total volume and store sets per date
-  exerciseLogs.forEach((log) => {
+function LineChart({ exerciseName, logs, timed, lineColor }) {
+  const setsByDay = new Map();
+  for (const log of [...logs].reverse()) {
+    const sets = log.sets.filter((set) => isTimedSet(set) === timed);
+    if (!sets.length && (timed || log.sets.length)) continue;
     const date = new Date(log.date);
-    // Format date as MM-DD
-    const formattedDate = `${date.getMonth() + 1}/${date.getDate()}`;
-    const totalVolume = log.sets.reduce((sum, set) => sum + set.reps * set.weight, 0);
-    volumeByDate[formattedDate] = totalVolume;
-    setsByDate[formattedDate] = log.sets; // Store the sets for this date
-  });
+    date.setHours(0, 0, 0, 0);
+    setsByDay.set(date.getTime(), [...(setsByDay.get(date.getTime()) ?? []), ...sets]);
+  }
 
-  // Sort dates and prepare chart data
-  const sortedDates = Object.keys(volumeByDate).sort((a, b) => new Date(a) - new Date(b));
-  const volumes = sortedDates.map((date) => volumeByDate[date]);
-  const sets = sortedDates.map((date) => setsByDate[date] || []);
-
-  return {
-    labels: sortedDates,
-    volumes,
-    sets, // Include sets in the returned object
-  };
-}
-
-// Line chart component
-function LineChart({ exerciseId, exerciseName, savedLogs, lineColor }) {
-  const { labels, volumes, sets } = getVolumeDataForExercise(exerciseId, savedLogs);
+  const days = [...setsByDay.keys()];
+  const spansYears = days.length > 1 && new Date(days[0]).getFullYear() !== new Date(days.at(-1)).getFullYear();
+  const labels = days.map((day) => new Date(day).toLocaleDateString("en-US", {
+    month: "numeric", day: "numeric", ...(spansYears ? { year: "numeric" } : {}),
+  }));
+  const setsByDate = [...setsByDay.values()];
+  const metric = timed ? "Longest Hold" : "Volume";
+  const values = setsByDate.map((sets) => timed
+    ? sets.reduce((longest, set) => Math.max(longest, set.durationSeconds), 0)
+    : getWorkoutVolume(sets));
 
   const data = {
     labels,
     datasets: [
       {
-        label: `Volume (Reps * Weight)`,
-        data: volumes,
+        label: timed ? metric : "Volume (Reps * Weight)",
+        data: values,
         borderColor: lineColor,
         backgroundColor: lineColor,
         fill: false,
@@ -65,7 +54,7 @@ function LineChart({ exerciseId, exerciseName, savedLogs, lineColor }) {
       legend: { display: false },
       title: {
         display: false,
-        text: `${exerciseName} Volume Over Time`,
+        text: `${exerciseName} ${metric} Over Time`,
         color: '#fff',
         font: { size: 14 },
       },
@@ -79,18 +68,9 @@ function LineChart({ exerciseId, exerciseName, savedLogs, lineColor }) {
         displayColors: false,
         callbacks: {
           label: (context) => {
-            const volume = context.raw;
-            const dateIndex = context.dataIndex;
-            const setsForDate = sets[dateIndex] || [];
-            const tooltipLines = [`Volume: ${volume} lbs`];
-            if (setsForDate.length > 0) {
-              setsForDate.forEach((set) => {
-                tooltipLines.push(`${set.reps} reps @ ${set.weight} lbs`);
-              });
-            } else {
-              tooltipLines.push('No sets logged');
-            }
-            return tooltipLines;
+            const value = timed ? formatDuration(context.raw) : `${context.raw} lbs`;
+            const sets = setsByDate[context.dataIndex];
+            return [`${metric}: ${value}`, ...(sets.length ? sets.map(describeWorkoutSet) : ["No sets logged"])];
           },
         },
       },
@@ -109,11 +89,12 @@ function LineChart({ exerciseId, exerciseName, savedLogs, lineColor }) {
         ticks: {
           color: '#fff',
           maxTicksLimit: 5,
+          ...(timed ? { precision: 0, callback: (value) => formatDuration(value) } : {}),
         },
         grid: { color: 'rgba(255, 255, 255, 0.1)' },
         title: {
           display: true,
-          text: 'Volume (lbs)',
+          text: timed ? "Longest hold (min:sec)" : "Volume (lbs)",
           color: '#fff',
         },
       },
@@ -122,7 +103,7 @@ function LineChart({ exerciseId, exerciseName, savedLogs, lineColor }) {
 
   return (
     <div className="chart-holder h-50 mb-4">
-      <Line data={data} options={options} />
+      <Line data={data} options={options} aria-label={`${exerciseName} ${metric} Over Time`} />
     </div>
   );
 }
@@ -165,7 +146,7 @@ function ExerciseHistory({ id, logs }) {
                 <ul className="text-gray-300">
                   {log.sets.map((set, index) => (
                     <li key={index}>
-                      Set {index + 1}: {set.reps} reps @ {set.weight} lbs
+                      Set {index + 1}: {describeWorkoutSet(set)}
                       <SetNote note={set.note} />
                     </li>
                   ))}
@@ -214,7 +195,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
           {log.note && <p className="whitespace-pre-wrap break-words">{log.note}</p>}
           {log.sets.map((set, index) => set.note && (
             <div key={index}>
-              <span className="text-sm">Set {index + 1}: {set.reps} reps @ {set.weight} lbs</span>
+              <span className="text-sm">Set {index + 1}: {describeWorkoutSet(set)}</span>
               <SetNote note={set.note} />
             </div>
           ))}
@@ -342,7 +323,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                   </h3>
                   {historyOpen && <ExerciseHistory id={historyId} logs={exerciseLogs} />}
                   <p className="text-md  mb-4 target-sets">Target Sets: <span className="text-green-400"><strong>{ex.targetSets || 3}</strong></span></p>                
-                  <LineChart exerciseId={ex.id} exerciseName={ex.name} savedLogs={savedLogs} lineColor={lineColor} />
+                  <LineChart exerciseName={ex.name} logs={exerciseLogs} timed={ex.timed === true} lineColor={lineColor} />
                   
 
                   {lastLog && (lastLog.sets.length > 0 || lastLog.note) && (
@@ -350,7 +331,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       <strong>Last Logged:</strong>{" "}
                       {lastLog.sets.map((set, index) => (
                         <div key={index}>
-                          {set.reps} reps @ {set.weight} lbs
+                          {describeWorkoutSet(set)}
                           <SetNote note={set.note} />
                         </div>
                       ))}
@@ -362,7 +343,8 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
 
                   {!currentState.completed && (
                     <SetLogger
-                      key={stateKey}
+                      key={`${stateKey}-${Boolean(ex.timed)}`}
+                      timed={ex.timed}
                       onAddSet={(set) => {
                         const updatedSets = [...currentState.sets, set];
                         setExerciseStates({ ...exerciseStates, [stateKey]: { ...currentState, sets: updatedSets } });
@@ -376,7 +358,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                     {currentState.sets.map((set, i) => (
                       <li key={i} className="flex items-start gap-2 mb-1">
                         <div className="min-w-0">
-                          {set.reps} reps @ {set.weight} lbs
+                          {describeWorkoutSet(set)}
                           <SetNote note={set.note} />
                         </div>
                         <button
@@ -451,7 +433,8 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                           window.dispatchEvent(new Event('exerciseLogsUpdated'));
                         }
                       }}
-                      className="completion bg-green-600 text-white px-2 py-1 rounded"
+                      disabled={ex.timed && !currentState.sets.length}
+                      className="completion bg-green-600 text-white px-2 py-1 rounded disabled:opacity-50"
                     >
                       Mark as Done
                     </button>
@@ -504,20 +487,24 @@ function Navigation({ viewedDate, setViewedDate }) {
   );
 }
 
-function SetLogger({ onAddSet, useBodyweight, userBodyWeight }) {
+function SetLogger({ onAddSet, timed, useBodyweight, userBodyWeight }) {
+  const [minutes, setMinutes] = useState("");
+  const [seconds, setSeconds] = useState("");
   const [reps, setReps] = useState("");
   const [weight, setWeight] = useState(useBodyweight ? userBodyWeight : "");
   const [note, setNote] = useState("");
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!reps || !weight) return;
+    const durationSeconds = Number(minutes) * 60 + Number(seconds);
+    if (timed ? !Number.isSafeInteger(durationSeconds) || durationSeconds <= 0 : !reps || !weight) return;
     const trimmedNote = note.trim();
     onAddSet({
-      reps: parseInt(reps),
-      weight: parseFloat(weight),
+      ...(timed ? { durationSeconds } : { reps: parseInt(reps), weight: parseFloat(weight) }),
       ...(trimmedNote ? { note: trimmedNote } : {}),
     });
+    setMinutes("");
+    setSeconds("");
     setReps("");
     setWeight("");
     setNote("");
@@ -525,8 +512,19 @@ function SetLogger({ onAddSet, useBodyweight, userBodyWeight }) {
 
   return (
     <form onSubmit={handleSubmit} className="mb-4 grid grid-cols-2 gap-2">
-      <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Reps" placeholder="Reps" value={reps} onChange={(e) => setReps(e.target.value)} />
-      <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Weight" placeholder="Weight" value={weight} onChange={(e) => setWeight(e.target.value)} />
+      {timed ? (
+        <>
+          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number"
+            min="0" aria-label="Hold minutes" placeholder="Minutes" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number"
+            min="0" max="59" aria-label="Hold seconds" placeholder="Seconds" value={seconds} onChange={(e) => setSeconds(e.target.value)} />
+        </>
+      ) : (
+        <>
+          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Reps" placeholder="Reps" value={reps} onChange={(e) => setReps(e.target.value)} />
+          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Weight" placeholder="Weight" value={weight} onChange={(e) => setWeight(e.target.value)} />
+        </>
+      )}
       <textarea
         aria-label="Set note (optional)"
         placeholder="Set note (optional)"
@@ -576,7 +574,7 @@ function getWeeklyVolumeData(savedLogs, viewedDate) {
   weeklyLogs.forEach((log) => {
     const date = new Date(log.date);
     const formattedDate = `${date.getMonth() + 1}-${date.getDate()}`;
-    const totalVolume = log.sets.reduce((sum, set) => sum + set.reps * set.weight, 0);
+    const totalVolume = getWorkoutVolume(log.sets);
     volumeByDate[formattedDate] = (volumeByDate[formattedDate] || 0) + totalVolume;
   });
 
@@ -607,7 +605,7 @@ function getTotalVolumeForWeek(savedLogs, startOfWeek) {
   });
 
   return weeklyLogs.reduce((sum, log) => {
-    const totalVolume = log.sets.reduce((sum, set) => sum + set.reps * set.weight, 0);
+    const totalVolume = getWorkoutVolume(log.sets);
     return sum + totalVolume;
   }, 0);
 }
@@ -769,9 +767,9 @@ function getTopExercises(savedLogs, viewedDate) {
   // Helper to accumulate volume by exercise **name**
   const accumulate = (map, log, startTs, endTs) => {
     const ts = new Date(log.date).getTime();
-    if (ts < startTs || ts > endTs) return;
+    if (ts < startTs || ts > endTs || !hasVolumeSets(log)) return;
     const name = log.name.trim();           // ← normalize a bit
-    const vol  = log.sets.reduce((sum, s) => sum + (s.reps * s.weight), 0);
+    const vol  = getWorkoutVolume(log.sets);
 
     if (!map[name]) map[name] = 0;
     map[name] += vol;

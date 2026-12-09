@@ -1,3 +1,4 @@
+import { getWorkoutVolume, hasVolumeSets } from "../utils/workoutSets";
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js';
 import { getCategoryColor } from '../utils/categoryColors';
@@ -14,12 +15,12 @@ export default function WorkoutTypeVolumeChart({ logs, viewedDate, exerciseCateg
 
   // Filter logs by workout type only
   const filteredLogs = logs.filter((log) => {
-    return log.type === workoutType;
+    return log.type === workoutType && hasVolumeSets(log);
   });
 
   // Calculate total volume for filtered logs
   const totalVolume = filteredLogs.reduce((sum, log) => {
-    const logVolume = log.sets.reduce((setSum, set) => setSum + (set.reps * set.weight), 0);
+    const logVolume = getWorkoutVolume(log.sets);
     return sum + logVolume;
   }, 0);
 
@@ -29,7 +30,7 @@ export default function WorkoutTypeVolumeChart({ logs, viewedDate, exerciseCateg
       month: "numeric",
       day: "numeric",
     }); // Formats as "6/12"
-    const logVolume = log.sets.reduce((setSum, set) => setSum + (set.reps * set.weight), 0);
+    const logVolume = getWorkoutVolume(log.sets);
     acc[date] = (acc[date] || 0) + logVolume;
     return acc;
   }, {});

@@ -1,5 +1,6 @@
 import { Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip } from 'chart.js';
+import { getWorkoutVolume } from "../utils/workoutSets";
 import { useState, useEffect } from 'react';
 
 ChartJS.register(ArcElement, Tooltip);
@@ -14,7 +15,7 @@ export default function DailyProgressRing({ targetSets, loggedSets, exerciseLogs
     );
 
     const totalVolume = viewedLogs.reduce((sum, log) => {
-      return sum + log.sets.reduce((setSum, set) => setSum + (set.reps * set.weight || 0), 0);
+      return sum + getWorkoutVolume(log.sets);
     }, 0);
 
     setDailyVolume(totalVolume);
