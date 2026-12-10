@@ -262,7 +262,7 @@ return (
     </div>
     <ConditioningHistory logs={conditioningLogs} />
     <FitnessAssessments data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
-    <TrainingSchedule />
+    <TrainingSchedule viewedDayName={viewedDayName} />
   </div>
 </div>
 

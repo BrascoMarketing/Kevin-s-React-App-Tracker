@@ -1,3 +1,5 @@
+import "./TrainingSchedule.css";
+
 const weeklySchedule = [
   ["Sunday", "Ruck", "—"],
   ["Monday", "Push", "HIIT"],
@@ -21,7 +23,7 @@ const activityColors = {
   "Run/Walk": "text-green-500",
 };
 
-export default function TrainingSchedule() {
+export default function TrainingSchedule({ viewedDayName }) {
   return (
     <section
       aria-labelledby="training-schedule-heading"
@@ -41,13 +43,29 @@ export default function TrainingSchedule() {
           </tr>
         </thead>
         <tbody>
-          {weeklySchedule.map(([day, workout, activity]) => (
-            <tr key={day} className="border-t border-white/20 align-top">
-              <th scope="row" className="py-2 pr-2 font-medium">{day}</th>
-              <td className="py-2 pr-2">{workout}</td>
-              <td className={`py-2 ${activityColors[activity] ?? ""}`}>{activity}</td>
-            </tr>
-          ))}
+          {weeklySchedule.map(([day, workout, activity]) => {
+            const isViewedDay = day === viewedDayName;
+            return (
+              <tr
+                key={day}
+                aria-current={isViewedDay ? "true" : undefined}
+                className={`relative border-t align-top ${isViewedDay ? "border-transparent bg-emerald-400/[0.14]" : "border-white/20"}`}
+              >
+                <th scope="row" className={`py-2 pl-2 pr-2 ${isViewedDay ? "font-bold text-emerald-100" : "font-medium"}`}>
+                  {day}
+                  {isViewedDay && (
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-px rounded-md border border-emerald-300/40 text-emerald-300">
+                      <svg className="block h-full w-full overflow-visible" focusable="false">
+                        <rect className="training-schedule-trace" width="100%" height="100%" rx="5" pathLength="100" />
+                      </svg>
+                    </span>
+                  )}
+                </th>
+                <td className="py-2 pr-2">{workout}</td>
+                <td className={`py-2 ${activityColors[activity] ?? ""}`}>{activity}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
 
