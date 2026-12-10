@@ -16,6 +16,7 @@ import WorkoutFinish from "./components/WorkoutFinish";
 import { loadConditioning, loadConditioningLogs } from "./utils/conditioning";
 import AssessmentForm from "./components/AssessmentForm";
 import FitnessAssessments from "./components/FitnessAssessments";
+import TrainingSchedule from "./components/TrainingSchedule";
 import { availableAssessments, loadAssessments } from "./utils/assessments";
 import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
@@ -261,6 +262,7 @@ return (
     </div>
     <ConditioningHistory logs={conditioningLogs} />
     <FitnessAssessments data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
+    <TrainingSchedule />
   </div>
 </div>
 
