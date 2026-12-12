@@ -1,3 +1,4 @@
+import Contours from "./components/Contours";
 import { useState, useEffect } from "react";
 import ExerciseFormPanel from "./components/ExerciseFormPanel";
 import ExerciseLibraryColumns from "./components/ExerciseLibraryColumns";
@@ -7,21 +8,60 @@ import WorkoutTypeVolumeChart from "./components/WorkoutTypeVolumeChart";
 import { loadExerciseLogs } from "./utils/storage";
 import CalendarPanel from "./components/CalendarPanel";
 import DailyProgressRing from './components/DailyProgressRing';
-import { UserCircleIcon } from "@heroicons/react/24/solid";
+import TrainingHeader from "./components/TrainingHeader";
 import UserProfileModal from "./components/UserProfileModal";
 import CategoryManager from "./components/CategoryManager";
 import ConditioningSettings from "./components/ConditioningSettings";
-import ConditioningHistory from "./components/ConditioningHistory";
+import { useReporting } from "./utils/useReporting";
+import TrainingReport, { PeriodPicker } from "./components/TrainingReport";
+import { kickoffDefault, shift } from "./utils/reports";
+import { parseCountdownDate } from "./utils/countdown";
 import WorkoutFinish from "./components/WorkoutFinish";
 import { loadConditioning, loadConditioningLogs } from "./utils/conditioning";
 import AssessmentForm from "./components/AssessmentForm";
 import FitnessAssessments from "./components/FitnessAssessments";
 import TrainingSchedule from "./components/TrainingSchedule";
-import { availableAssessments, loadAssessments } from "./utils/assessments";
+import { availableAssessments, loadAssessments, localDateString } from "./utils/assessments";
 import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
 
 function App() {
+  const [today, setToday] = useState(() => localDateString());
+  useEffect(() => {
+    let timer;
+    function refresh() {
+      clearTimeout(timer);
+      const now = new Date();
+      setToday(localDateString(now));
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(refresh, midnight - now + 100);
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+
+  const [kickoff, setKickoff] = useState(() => {
+    const saved = localStorage.getItem("kickoff");
+    return parseCountdownDate(saved) && saved >= "1900-01-08" ? saved : kickoffDefault;
+  });
+  function saveKickoff(day) {
+    localStorage.setItem("kickoff", day);
+    setKickoff(day);
+  }
+  const [backup, setBackup] = useState(() => ({
+    requested: localStorage.getItem("backup-requested"), verified: localStorage.getItem("backup-verified"),
+  }));
+  function markBackup(kind, day) {
+    localStorage.setItem("backup-" + kind, day);
+    setBackup(prev => ({ ...prev, [kind]: day }));
+  }
+  const lastBackup = [backup.requested, backup.verified].filter(Boolean).sort().at(-1);
+  const due = !parseCountdownDate(lastBackup) || shift(lastBackup, 7) <= today;
+
   const [conditioning, setConditioning] = useState(loadConditioning);
   const [conditioningLogs, setConditioningLogs] = useState(loadConditioningLogs);
 
@@ -70,6 +110,7 @@ function App() {
 
   
   const [exerciseLogs, setExerciseLogs] = useState(loadExerciseLogs());
+  const report = useReporting(today, kickoff, exerciseLogs, conditioningLogs, assessments);
   const [viewedDate, setViewedDate] = useState(new Date());
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [notification, setNotification] = useState("");
@@ -175,19 +216,13 @@ return (
             {notification}
           </div>
         )}    
-    <div>      
-      <div className="fixed inset-0 bg-gradient-to-br from-gray-900 via-zinc-800 to-black"></div>
+    <Contours />
+    <div className="dashboard">
+        <TrainingHeader date={viewedDate} schedule={weeklySchedule} logs={exerciseLogs}
+          countdownDate={countdownDate} openProfile={() => setIsProfileOpen(true)} />
 
-      <div className="relative z-10 p-4 pt-12 sm:p-12 space-y-4">
-        <div className="flex justify-end text-gray-200 mb-4">
-          <button onClick={() => setIsProfileOpen(true)} className="absolute top-4 right-4">
-            <UserCircleIcon className="h-6 w-6 text-white" />
-          </button>          
-        </div>
-
-        {/*Profile Modal Trigger*/}
         {isProfileOpen && (
-          <UserProfileModal
+          <UserProfileModal kickoff={kickoff} saveKickoff={saveKickoff} years={report.years} backup={backup} markBackup={markBackup}
             onClose={() => setIsProfileOpen(false)}
             setNotification={setNotification}
             countdownDate={countdownDate}
@@ -203,7 +238,7 @@ return (
         )}
 
         {/* First Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="session-grid">
           
           <div className="flex min-w-0 flex-col gap-4">
             {assessments.day === viewedDayName && availableAssessments(assessments.exercises).length > 0 && (
@@ -220,56 +255,47 @@ return (
               setViewedDate={setViewedDate}
               setExerciseLogs={setExerciseLogs}
               renderFinish={(ready) => (
-                <WorkoutFinish date={viewedDate} weekday={viewedDayName} category={viewedCategory}
+                <WorkoutFinish kickoff={kickoff} history={exerciseLogs} date={viewedDate} weekday={viewedDayName} category={viewedCategory}
                   strengthLogs={viewedLogs.filter((log) => log.completed)} ready={ready}
                   settings={conditioning} onLogsChange={setConditioningLogs} />
               )} />
           </div>
 
-          <div className="min-w-0">
-  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-    {/* Box 1 */}
-    {viewedCategory !== 'Rest' && (
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
-      <h2 className="text-white text-xl font-bold mb-4">Today's Progress</h2>
-      <DailyProgressRing
-        targetSets={targetSets}
-        loggedSets={totalLoggedSetsForViewedDay}
-        exerciseLogs={exerciseLogs}
-        viewedDate={viewedDate}
-      />
-    </div>
-    )}
-
-    {/* Box 2 */}
-    {viewedCategory !== 'Rest' && (
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
-      <WorkoutTypeVolumeChart logs={exerciseLogs} viewedDate={viewedDate} exerciseCategories={exerciseCategories} />
-    </div>
-    )}
-
-    {/* Box 3 - Updated to two columns wide (was 1) */}
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg lg:col-span-2">
-      <h2 className="text-white text-xl font-bold">Total Volume</h2>
-      <h3 className="text-gray-500 text-xs font-bold mb-4">(Reps x Weight)</h3>
-      <VolumeChart logs={exerciseLogs} />
-    </div>
-
-    {/* Box 4 */}
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg lg:col-span-2">
-      <h2 className="text-white text-xl font-bold mb-4">Workout Log</h2>          
-      <CalendarPanel viewedDate={viewedDate} setViewedDate={setViewedDate} logs={exerciseLogs} countdownDate={countdownDate} />
-    </div>
-    <ConditioningHistory logs={conditioningLogs} />
-    <FitnessAssessments data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
-    <TrainingSchedule viewedDayName={viewedDayName} />
-  </div>
-</div>
-
-          
-          
+          <aside className="metrics">
+            {viewedCategory !== "Rest" && (
+              <section className="panel">
+                  <h2>Session progress</h2>
+                  <DailyProgressRing targetSets={targetSets} loggedSets={totalLoggedSetsForViewedDay}
+                    viewedLogs={viewedLogs} />
+              </section>
+            )}
+            <section className="panel">
+              <PeriodPicker report={report} />
+              {viewedCategory !== "Rest" && report.valid && (
+                  <WorkoutTypeVolumeChart logs={report.logs} viewedDate={viewedDate} exerciseCategories={exerciseCategories} />
+              )}
+            </section>
+          </aside>
         </div>
-        
+        <button className="backup-link" onClick={() => setIsProfileOpen(true)}>
+          {due ? "Weekly backup due / Open backup settings" : "Manage backups"}
+          {backup.verified && " / Last verified " + backup.verified}
+        </button>
+        <TrainingReport report={report} history={exerciseLogs} conditioning={conditioningLogs} assessments={assessments} />
+        <div className="analytics">
+            <section className="panel">
+              <h2>Total Volume / {report.label}</h2>
+              <VolumeChart logs={report.logs} />
+            </section>
+            <section className="panel">
+              <h2>Workout Log</h2>
+              <CalendarPanel viewedDate={viewedDate} setViewedDate={setViewedDate} logs={exerciseLogs} countdownDate={countdownDate} />
+            </section>
+        </div>
+
+        <FitnessAssessments data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
+        <TrainingSchedule viewedDayName={viewedDayName} />
+
         <ConditioningSettings settings={conditioning} onSave={saveConditioning} />
 
         {/* Second Row */}
@@ -314,7 +340,6 @@ return (
         </div>
 
 
-      </div>
     </div>
     </>
   );  

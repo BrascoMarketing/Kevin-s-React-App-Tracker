@@ -1,16 +1,24 @@
+import { fullBackup, annualArchive, downloadJson, storageKiB } from "../utils/backup";
+import { localDateString } from "../utils/assessments";
 import { useState } from "react";
 import { XCircleIcon } from '@heroicons/react/24/outline';
-import { loadConditioning, loadConditioningLogs, validConditioning, validConditioningLogs, weekdays } from "../utils/conditioning";
+import { validConditioning, validConditioningLogs, weekdays } from "../utils/conditioning";
 import { validAssessments } from "../utils/assessments";
 import { parseCountdownDate } from "../utils/countdown";
 
-export default function UserProfileModal({ onClose, setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments }) {
+export default function UserProfileModal({ kickoff, saveKickoff, years, backup, markBackup, onClose, setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments }) {
    const [inputWeight, setInputWeight] = useState(() => {
     return localStorage.getItem("userBodyWeight") || "";
   });  
   const [inputCountdownDate, setInputCountdownDate] = useState(countdownDate);
 
+  const [start, setStart] = useState(kickoff);
+  const [year, setYear] = useState(String(years[0]));
+  const [message, setMessage] = useState("");
+  const snapshot = () => fullBackup(kickoff, countdownDate, assessments);
+
   const handleSave = () => {
+    saveKickoff(start);
     localStorage.setItem("userBodyWeight", inputWeight);
     saveCountdownDate(inputCountdownDate);
     setNotification("Profile updated successfully!");
@@ -18,37 +26,28 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
     onClose();
   };
 
-  const handleExport = () => {
-  const data = {
-    exercises: JSON.parse(localStorage.getItem("exercises") || "{}"),
-    categoryOrder: JSON.parse(localStorage.getItem("categoryOrder") || "{}"),
-    weeklySchedule: JSON.parse(localStorage.getItem("weeklySchedule") || "{}"),
-    exerciseCategories: JSON.parse(localStorage.getItem("exerciseCategories") || "[]"),
-    exerciseLogs: JSON.parse(localStorage.getItem("exerciseLogs") || "[]"),
-    userBodyWeight: localStorage.getItem("userBodyWeight") || "",
-    countdownDate,
-    conditioning: loadConditioning(),
-    conditioningLogs: loadConditioningLogs(),
-    assessments,
-  };
+  function handleExport() {
+    downloadJson(snapshot(), "workout-tracker-backup");
+    markBackup("requested", localDateString());
+    setMessage("Download requested. Check the saved file below to verify it.");
+  }
 
-  // Get current date in YYYYMMDD format
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0'); // Months are 0-based, so add 1
-  const day = String(today.getDate()).padStart(2, '0');
-  const dateString = `${year}${month}${day}`;
-
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `workout-tracker-backup-${dateString}.json`; // Updated filename
-  link.click();
-
-  URL.revokeObjectURL(url);
-};
+  async function verify(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = "";
+    try {
+      const saved = JSON.parse(await file.text());
+      if (JSON.stringify(saved) !== JSON.stringify(snapshot())) {
+        setMessage("This file differs from the current full backup. No data was restored.");
+        return;
+      }
+      markBackup("verified", localDateString());
+      setMessage("File verified against current saved data. No data was restored.");
+    } catch {
+      setMessage("Could not verify that file.");
+    }
+  }
 
   const handleImport = (e) => {
     const file = e.target.files[0];
@@ -58,6 +57,13 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
     reader.onload = (event) => {
       try {
         const importedData = JSON.parse(event.target.result);
+        if (importedData.kind === "annual-report") {
+          setMessage("A single-year report cannot restore the tracker. Choose a full backup.");
+          return;
+        }
+        if (Object.hasOwn(importedData, "kickoff") && (!parseCountdownDate(importedData.kickoff) || importedData.kickoff < "1900-01-08")) {
+          throw new Error("Invalid kickoff date");
+        }
         const hasSettings = Object.hasOwn(importedData, "conditioning");
         const hasAssessments = Object.hasOwn(importedData, "assessments");
         if (hasAssessments && !validAssessments(importedData.assessments)) throw new Error("Invalid assessment data");
@@ -69,6 +75,7 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
           if (date !== "" && !parseCountdownDate(date)) throw new Error("Invalid countdown date");
           saveCountdownDate(date);
         }
+        if (importedData.kickoff) saveKickoff(importedData.kickoff);
         if (importedData.exercises) localStorage.setItem("exercises", JSON.stringify(importedData.exercises));
         if (importedData.categoryOrder) localStorage.setItem("categoryOrder", JSON.stringify(importedData.categoryOrder));
         if (importedData.weeklySchedule) localStorage.setItem("weeklySchedule", JSON.stringify(importedData.weeklySchedule));
@@ -128,6 +135,11 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
                 className="block w-full mt-1 bg-gray-700 text-white border border-gray-600 rounded p-2 [color-scheme:dark]"
               />
             </label>
+            <label className="block font-semibold">Operation Second Chapter kickoff
+              <input type="date" value={start} min="1900-01-08" max="9999-12-31"
+                onChange={e => setStart(e.target.value)} className="block w-full mt-1 bg-gray-700 border border-gray-600 rounded p-2" />
+            </label>
+            <p className="text-sm text-gray-300">The seven days before kickoff are baseline week.</p>
             {inputCountdownDate && (
               <button type="button" onClick={() => setInputCountdownDate("")} className="text-sm text-gray-300 underline">
                 Clear countdown date
@@ -139,7 +151,7 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
               </button>
               <button
                 onClick={handleSave}
-                disabled={inputCountdownDate !== "" && !parseCountdownDate(inputCountdownDate)}
+                disabled={!parseCountdownDate(start) || start < "1900-01-08" || (inputCountdownDate !== "" && !parseCountdownDate(inputCountdownDate))}
                 className="px-3 py-1 rounded bg-green-600 hover:bg-green-500 disabled:opacity-50"
               >
                 Save
@@ -155,6 +167,23 @@ export default function UserProfileModal({ onClose, setNotification, countdownDa
               <button onClick={handleExport} className="w-full bg-blue-600 hover:bg-blue-500 text-white p-2 mt-2 rounded">
                 Download Backup
               </button>
+              <div className="mt-3 space-y-2 text-sm">
+                <p>Local storage estimate: {storageKiB().toLocaleString()} KiB for this origin</p>
+                <p>Last full download requested: {backup.requested || "Unknown"}</p>
+                <p>Last file verified: {backup.verified || "None"}</p>
+                <label className="block">Verify full backup without restoring
+                  <input type="file" accept=".json" onChange={verify} className="block w-full py-2" />
+                </label>
+                <p role="status" className="text-green-400">{message}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select aria-label="Report year" value={year} onChange={e => setYear(e.target.value)} className="bg-gray-700 p-2 rounded">
+                    {years.map(y => <option key={y}>{y}</option>)}
+                  </select>
+                  <button className="bg-gray-700 p-2 rounded" onClick={() =>
+                    downloadJson(annualArchive(snapshot(), year), "training-report-" + year)}>Export year JSON</button>
+                </div>
+                <p>Annual reports are for analysis only. Use a full backup for restores.</p>
+              </div>
             </div>
 
             <div>

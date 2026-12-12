@@ -2,17 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-    background-color: #003366;
-    background-image: linear-gradient(315deg, #003366 0%, #242124 74%);
-    margin: 0 !important;
-
-}
 .modal-backdrop {
     margin: 0 !important;
-}
-.indi-exercise h3 {
-    margin-bottom: 15px;
 }
 button.completion {
     display: block;
@@ -48,26 +39,6 @@ button.completion {
     width: 6px;
     height: 6px;
 }
-.calendar-wrapper .react-calendar__tile:enabled:hover, 
-.calendar-wrapper .react-calendar__tile:enabled:focus {
-    background-color: #4ade80;
-}
-.calendar-wrapper .react-calendar__tile--active,
-.calendar-wrapper .react-calendar__tile--active:enabled:hover, 
-.calendar-wrapper .react-calendar__tile--active:enabled:focus {
-    background-color: #f97316 !important;
-    color: #fff;
-}
-
-.calendar-wrapper .react-calendar__tile--active .indicator {
-    background-color: #fff !important;
-    opacity: 1 !important;
-}
-
-.calendar-wrapper button.react-calendar__tile--now {
-    background-color: #4ade80 !important;
-}
-
 /* Weekends */
 .calendar-wrapper .react-calendar__month-view__days__day--weekend {
     color: #efefef;
@@ -84,31 +55,8 @@ label.target-label {
   left: auto !important;
 }
 
-.exercises-wrapper .last-logged strong,
-.exercises-wrapper .last-logged span {
-    display: block;
-}
-
-/* CSS to Make DayView Exercises Scrollable */
-.exercises-wrapper.active {
-    position: relative;
-    height: calc(70vh - 3rem); 
-    overflow-y: auto;   
-}
-.exercises-wrapper.active .scroll-window {
-    padding-right: 1rem;      
-}
-
-/* Hide Certain Elements on Completed Exercises */
-.completed-exercise p.target-sets,
-.completed-exercise .last-logged,
-.completed-exercise .chart-holder,
-.completed-exercise ul.sets-done {
-    display: none;
-}
-.exercises-wrapper.showsetsYes .completed-exercise p.target-sets,
-.exercises-wrapper.showsetsYes .completed-exercise .last-logged,
-.exercises-wrapper.showsetsYes .completed-exercise .chart-holder,
-.exercises-wrapper.showsetsYes .completed-exercise ul.sets-done {
-    display: block;
+/* Completed sets and history remain available through Show Stats. */
+.showsetsNo .completed-exercise .exercise-history,
+.showsetsNo .completed-exercise .sets-done {
+  display: none;
 }

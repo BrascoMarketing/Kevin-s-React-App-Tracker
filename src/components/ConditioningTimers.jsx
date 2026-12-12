@@ -173,7 +173,7 @@ export function HiitTimer({ settings, onFinish }) {
         </>
       ) : (
         <>
-          <p className="text-green-400">Round {interval.round} of {settings.rounds} · {interval.work ? "Work" : "Recovery"}</p>
+          <p className={interval.work ? "interval-work" : "interval-rest"}>Round {interval.round} of {settings.rounds} · {interval.work ? "Work" : "Recovery"}</p>
           <p className="break-words text-xl font-semibold">{interval.work ? interval.exercise : "Recover"}</p>
           <p className="text-5xl font-bold tabular-nums" role="timer" aria-label="Interval time remaining">{formatDuration(remaining)}</p>
           <p className="break-words text-sm text-gray-300">Up next: {upcoming?.exercise || "Circuit finish"}</p>

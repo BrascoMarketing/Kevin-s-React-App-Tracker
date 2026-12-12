@@ -1,4 +1,4 @@
-﻿import { formatDuration } from "./conditioning";
+﻿import { formatDuration } from "./conditioning.js";
 
 export function isTimedSet(set) {
   return Object.hasOwn(set, "durationSeconds");

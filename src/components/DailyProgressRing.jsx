@@ -1,60 +1,26 @@
-import { Doughnut } from 'react-chartjs-2';
-import { Chart as ChartJS, ArcElement, Tooltip } from 'chart.js';
+import Counter from "./Counter";
 import { getWorkoutVolume } from "../utils/workoutSets";
-import { useState, useEffect } from 'react';
 
-ChartJS.register(ArcElement, Tooltip);
-
-export default function DailyProgressRing({ targetSets, loggedSets, exerciseLogs, viewedDate }) {
-  const [dailyVolume, setDailyVolume] = useState(0);
-
-  useEffect(() => {
-    const viewedKey = viewedDate.toDateString();
-    const viewedLogs = exerciseLogs.filter(
-      (log) => new Date(log.date).toDateString() === viewedKey
-    );
-
-    const totalVolume = viewedLogs.reduce((sum, log) => {
-      return sum + getWorkoutVolume(log.sets);
-    }, 0);
-
-    setDailyVolume(totalVolume);
-  }, [exerciseLogs, viewedDate]);
-
-  const progressRaw = targetSets > 0 ? (loggedSets / targetSets) * 100 : 0;
-  const percentage = Math.min(progressRaw, 100);
-  const isOverAchieved = progressRaw > 100;
-
-  const data = {
-    datasets: [
-      {
-        data: [percentage, 100 - percentage],
-        backgroundColor: [isOverAchieved ? '#f97316' : '#4ade80', '#3b82f6'],
-        borderWidth: 0,
-      },
-    ],
-  };
-
-  const options = {
-    cutout: '80%',
-    plugins: { tooltip: { enabled: false } },
-  };
+export default function DailyProgressRing({ targetSets, loggedSets, viewedLogs }) {
+  const volume = viewedLogs.reduce((sum, log) => sum + getWorkoutVolume(log.sets), 0);
+  const progress = targetSets > 0 ? loggedSets / targetSets * 100 : 0;
 
   return (
-    <div className="relative w-45 h-45 block m-auto">
-      <Doughnut data={data} options={options} className={`${isOverAchieved ? 'animate-pulse' : ''}`} />
-
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
-        <span className="text-5xl font-bold text-green-400">{Math.round(progressRaw)}%</span>
-        <span className="text-sm">of expected sets</span>
-
-        <div className="mt-8 text-center text-white">
-          <span className="text-sm">Total Volume Today<br /></span>
-          <span className="text-xl font-semibold text-green-400">
-             {dailyVolume > 0 ? `${dailyVolume.toLocaleString('en-US')} lbs` : 'No volume logged'}
-          </span>
-        </div>
-        
+    <div className="session-summary" aria-live="polite">
+      <div className="gauge">
+        <svg viewBox="0 0 120 120" aria-hidden="true" fill="none" strokeWidth="7">
+          <circle cx="60" cy="60" r="55" stroke="#29333e" />
+          <circle cx="60" cy="60" r="55" pathLength="100" strokeDasharray="100"
+            strokeDashoffset={100 - Math.min(progress, 100)} stroke="var(--lime)" />
+          <circle cx="60" cy="60" r="48" stroke="#8291a2" strokeWidth="3" pathLength="60" strokeDasharray=".16 .84" />
+          <circle cx="60" cy="60" r="43" pathLength="100" strokeDasharray="100"
+            strokeDashoffset={100 - Math.min(Math.max(progress - 100, 0), 100)} stroke="#ff924c" strokeWidth="3" />
+        </svg>
+        <strong>{targetSets ? <><Counter value={Math.round(progress)} />%</> : "—"}</strong>
+      </div>
+      <div>
+        <p><b><Counter value={loggedSets} /> / {targetSets}</b>Saved sets</p>
+        <p><b><Counter value={volume} /> lb</b>Saved volume</p>
       </div>
     </div>
   );

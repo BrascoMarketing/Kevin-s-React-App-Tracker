@@ -1,3 +1,4 @@
+import { trendStyle, chartAnimation, crosshair, tracking, floatingTip } from "../utils/chartStyle";
 import { loadExerciseLogs } from "../utils/storage";
 import { formatDuration } from "../utils/conditioning";
 import { describeWorkoutSet, getWorkoutVolume, hasVolumeSets, isTimedSet } from "../utils/workoutSets";
@@ -38,11 +39,7 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
       {
         label: timed ? metric : "Volume (Reps * Weight)",
         data: values,
-        borderColor: lineColor,
-        backgroundColor: lineColor,
-        fill: false,
-        tension: 0.3,
-        pointRadius: 4,
+        ...trendStyle(lineColor),
       },
     ],
   };
@@ -50,6 +47,8 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
   const options = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: chartAnimation,
+    interaction: tracking,
     plugins: {
       legend: { display: false },
       title: {
@@ -59,13 +58,7 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
         font: { size: 14 },
       },
       tooltip: {
-        position: 'nearest',
-        enabled: true,
-        padding: 12,
-        yAlign: 'top',
-        caretPadding: 2,
-        usePointStyle: false,
-        displayColors: false,
+        ...floatingTip,
         callbacks: {
           label: (context) => {
             const value = timed ? formatDuration(context.raw) : `${context.raw} lbs`;
@@ -81,14 +74,14 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
           color: '#fff',
           maxRotation: 0,
           minRotation: 0,
-          maxTicksLimit: 6,
+          maxTicksLimit: 3,
         },
         grid: { display: false },
       },
       y: {
         ticks: {
           color: '#fff',
-          maxTicksLimit: 5,
+          maxTicksLimit: 3,
           ...(timed ? { precision: 0, callback: (value) => formatDuration(value) } : {}),
         },
         grid: { color: 'rgba(255, 255, 255, 0.1)' },
@@ -103,7 +96,7 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
 
   return (
     <div className="chart-holder h-50 mb-4">
-      <Line data={data} options={options} aria-label={`${exerciseName} ${metric} Over Time`} />
+      <Line plugins={[crosshair]} data={data} options={options} aria-label={`${exerciseName} ${metric} Over Time`} />
     </div>
   );
 }
@@ -173,7 +166,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
   const [openHistoryKey, setOpenHistoryKey] = useState(null);
   const viewedCategory = getCategoryForDate(viewedDate);
   const category = exerciseCategories.find(({ name }) => name === viewedCategory);
-  const lineColor = getCategoryColor(viewedCategory, category?.color);
+  const lineColor = category?.color ? getCategoryColor(viewedCategory, category.color) : "#36e1f5";
   const exerciseIdsForToday = categoryOrder[viewedCategory] || [];
   const exercisesForToday = exerciseIdsForToday.map((id) => exercises[id]).filter(Boolean);
   const savedLogs = loadExerciseLogs();
@@ -269,16 +262,18 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
       {otherWorkoutNotes}
     </div>
   ) : (
-    <div className="relative bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
-      <button className="text-white absolute right-4" onClick={toggleClass}>
-        {!isToggled ? <ArrowsPointingOutIcon className="h-4 w-4" /> : <ArrowsPointingInIcon className="h-4 w-4" />}
-      </button>
-      
-      <Navigation viewedDate={viewedDate} setViewedDate={setViewedDate} />
-      <h2 className="text-white text-xl font-bold mb-4">Workout: <span className="text-green-400">{viewedCategory}</span></h2>
-      <p className="text-white mb-4">{viewedDate.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
-
-      <div className="flex justify-end mb-2">
+    <div className="panel workout">
+      <div className="workout-title">
+        <div>
+          <h2>{viewedCategory}{["Pull", "Push", "Legs"].includes(viewedCategory) && " Day"}</h2>
+          <p>{viewedDate.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
+        </div>
+        <Navigation viewedDate={viewedDate} setViewedDate={setViewedDate} />
+      </div>
+      <div className="workout-tools">
+        <button aria-label={isToggled ? "Restore scrolling" : "Expand workout"} onClick={toggleClass}>
+          {!isToggled ? <ArrowsPointingOutIcon className="h-4 w-4" /> : <ArrowsPointingInIcon className="h-4 w-4" />}
+        </button>
         <button className="text-white" onClick={toggleShowSets}>
           {!isShowSets ? <div className="flex items-center"><EyeIcon className="h-4 w-4 mr-2" />Show Stats</div> : <div className="flex items-center"><EyeSlashIcon className="h-4 w-4 mr-2" />Hide Stats</div>}
         </button>
@@ -297,6 +292,8 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                 .filter((log) => log.exerciseId === ex.id)
                 .sort((a, b) => b.date - a.date);
               const lastLog = exerciseLogs[0];
+              const count = currentState.sets.length;
+              const target = ex.targetSets || 3;
               const historyId = `exercise-history-${stateKey}`;
               const historyOpen = openHistoryKey === stateKey;
 
@@ -304,10 +301,15 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                 <div
                   key={ex.id}
                   className={`text-white indi-exercise border border-gray-700 rounded p-2 mb-4 bg-gray-900 ${
-                    currentState.completed ? 'completed-exercise' : ''
+                    currentState.completed ? 'completed-exercise' : count ? 'in-progress' : ''
                   }`}
                 >
-                  <h3 className="font-semibold mb-1 text-xl text-green-400">
+                  <div className="exercise-info">
+                    <span>{currentState.completed ? "Done" : count >= target ? "Target reached" : count ? "In progress" : "Scheduled"}</span>
+                    <span>{count} of {target} sets</span>
+                    <progress value={Math.min(count, target)} max={target} aria-label="Exercise sets" />
+                  </div>
+                  <h3>
                     <button
                       type="button"
                       aria-expanded={historyOpen}
@@ -322,24 +324,24 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                     </button>
                   </h3>
                   {historyOpen && <ExerciseHistory id={historyId} logs={exerciseLogs} />}
-                  <p className="text-md  mb-4 target-sets">Target Sets: <span className="text-green-400"><strong>{ex.targetSets || 3}</strong></span></p>                
-                  <LineChart exerciseName={ex.name} logs={exerciseLogs} timed={ex.timed === true} lineColor={lineColor} />
-                  
+                  <div className="exercise-history">
+                    {lastLog && (lastLog.sets.length > 0 || lastLog.note) && (
+                      <div className="text-sm text-gray-400 mb-4 last-logged">
+                        <strong>Last session</strong>{" "}
+                        {lastLog.sets.map((set, index) => (
+                          <div key={index}>
+                            {describeWorkoutSet(set)}
+                            <SetNote note={set.note} />
+                          </div>
+                        ))}
+                        {lastLog.note && (
+                          <p className="mt-1 whitespace-pre-wrap break-words">{lastLog.note}</p>
+                        )}
+                      </div>
+                    )}
 
-                  {lastLog && (lastLog.sets.length > 0 || lastLog.note) && (
-                    <div className="text-sm text-gray-400 mb-4 last-logged">
-                      <strong>Last Logged:</strong>{" "}
-                      {lastLog.sets.map((set, index) => (
-                        <div key={index}>
-                          {describeWorkoutSet(set)}
-                          <SetNote note={set.note} />
-                        </div>
-                      ))}
-                      {lastLog.note && (
-                        <p className="mt-1 whitespace-pre-wrap break-words">{lastLog.note}</p>
-                      )}
-                    </div>
-                  )}
+                    {exerciseLogs.length > 0 && <LineChart exerciseName={ex.name} logs={exerciseLogs} timed={ex.timed === true} lineColor={lineColor} />}
+                  </div>
 
                   {!currentState.completed && (
                     <SetLogger
@@ -358,10 +360,10 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                     {currentState.sets.map((set, i) => (
                       <li key={i} className="flex items-start gap-2 mb-1">
                         <div className="min-w-0">
-                          {describeWorkoutSet(set)}
+                          <span>Set {i + 1}</span> {describeWorkoutSet(set)}
                           <SetNote note={set.note} />
                         </div>
-                        <button
+                        <button aria-label={`Delete set ${i + 1}`}
                           onClick={() => {
                             const updatedSets = currentState.sets.filter((_, index) => index !== i);
                             setExerciseStates({ ...exerciseStates, [stateKey]: { ...currentState, sets: updatedSets } });
@@ -439,7 +441,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       Mark as Done
                     </button>
                   ) : (
-                    <div className="flex items-center space-x-2">
+                    <div className="completed-actions flex items-center space-x-2">
                       <p className="flex items-center text-green-400">
                         <CheckBadgeIcon className="h-4 w-4 mr-1" /> Completed
                       </p>
@@ -447,6 +449,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                         onClick={() => {
                           setExerciseStates({ ...exerciseStates, [stateKey]: { ...currentState, completed: false } });
                         }}
+                        aria-label={`Undo completion of ${ex.name}`}
                         className="text-yellow-400 hover:underline"
                       >
                         <ArrowUturnLeftIcon className="h-4 w-4" />
@@ -522,7 +525,7 @@ function SetLogger({ onAddSet, timed, useBodyweight, userBodyWeight }) {
       ) : (
         <>
           <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Reps" placeholder="Reps" value={reps} onChange={(e) => setReps(e.target.value)} />
-          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Weight" placeholder="Weight" value={weight} onChange={(e) => setWeight(e.target.value)} />
+          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Weight" placeholder="Weight (lb)" value={weight} onChange={(e) => setWeight(e.target.value)} />
         </>
       )}
       <textarea
@@ -638,11 +641,7 @@ function WeeklySummary({ savedLogs, viewedDate }) {
       {
         label: `Total Volume (Reps * Weight)`,
         data: volumes,
-        borderColor: "#10B981",
-        backgroundColor: "rgba(245, 158, 11, 0.2)",
-        fill: false,
-        tension: 0.3,
-        pointRadius: 4,
+        ...trendStyle("#bcff32"),
       },
     ],
   };
@@ -650,6 +649,8 @@ function WeeklySummary({ savedLogs, viewedDate }) {
   const options = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: chartAnimation,
+    interaction: tracking,
     plugins: {
       legend: { display: false },
       title: {
@@ -659,6 +660,7 @@ function WeeklySummary({ savedLogs, viewedDate }) {
         font: { size: 16 },
       },
       tooltip: {
+        ...floatingTip,
         callbacks: {
           label: (context) => `${context.raw} lbs`,
         },
@@ -691,7 +693,7 @@ function WeeklySummary({ savedLogs, viewedDate }) {
   return (
     <div className="bg-gray-900 rounded-lg p-4">
       <div className="chart-holder h-50 mb-4">
-        <Line data={data} options={options} />
+        <Line plugins={[crosshair]} data={data} options={options} />
       </div>
       <p className="text-gray-400 text-sm text-center text-yellow-500">
         Total volume lifted this week: <strong className="text-green-400">{thisWeekVolume.toLocaleString()} lbs</strong>

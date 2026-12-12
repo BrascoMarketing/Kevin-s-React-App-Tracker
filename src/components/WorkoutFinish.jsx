@@ -1,8 +1,10 @@
 ﻿import { useState } from "react";
-import { formatDuration, saveConditioningResult } from "../utils/conditioning";
+import MissionComplete from "./MissionComplete";
+import { sessionHighlights } from "../utils/sessionHighlights";
+import { saveConditioningResult } from "../utils/conditioning";
 import { BurpeeTimer, HiitTimer } from "./ConditioningTimers";
 
-export default function WorkoutFinish({ date, weekday, category, strengthLogs, ready, settings, onLogsChange }) {
+export default function WorkoutFinish({ date, weekday, category, strengthLogs, history, kickoff, ready, settings, onLogsChange }) {
   const [session, setSession] = useState(null);
   const [error, setError] = useState("");
   const hiit = Boolean(settings.days[weekday]);
@@ -14,6 +16,7 @@ export default function WorkoutFinish({ date, weekday, category, strengthLogs, r
       day: date.toDateString(),
       settings,
       phase: hiit ? "hiit" : settings.burpeeEnabled ? "burpee" : "summary",
+      ...sessionHighlights(date, category, strengthLogs, history, kickoff),
       exercises: strengthLogs.length,
       sets: strengthLogs.reduce((sum, log) => sum + log.sets.length, 0),
     });
@@ -39,9 +42,17 @@ export default function WorkoutFinish({ date, weekday, category, strengthLogs, r
 
   if (!session && (category === "Rest" && !hiit && !settings.burpeeEnabled)) return null;
 
+  if (session?.phase === "summary") {
+    return (
+      <section className="panel recap">
+        <MissionComplete session={session} onClose={() => setSession(null)} />
+      </section>
+    );
+  }
+
   return (
     <section className="space-y-3 rounded-xl border border-white/20 bg-white/10 p-4 text-white shadow-lg">
-      <h2 className="text-xl font-bold">{session?.phase === "summary" ? "Workout Complete" : "Finish Workout"}</h2>
+      <h2 className="text-xl font-bold">Finish Workout</h2>
       {!session && (
         <>
           {!ready && <p className="text-sm text-gray-300">Mark your scheduled exercises and any selected bonus exercise done to continue.</p>}
@@ -55,16 +66,6 @@ export default function WorkoutFinish({ date, weekday, category, strengthLogs, r
       {session && <p className="text-sm text-gray-300">{session.day}</p>}
       {session?.phase === "hiit" && <HiitTimer settings={session.settings} onFinish={finishPhase} />}
       {session?.phase === "burpee" && <BurpeeTimer settings={session.settings} onFinish={finishPhase} />}
-      {session?.phase === "summary" && (
-        <>
-          <p>{session.exercises} strength exercises · {session.sets} sets</p>
-          {session.hiit && <p>HIIT · {session.hiit.rounds} of {session.hiit.plannedRounds} rounds · {formatDuration(session.hiit.seconds)}</p>}
-          {session.hiit === null && <p>HIIT skipped</p>}
-          {session.burpee && <p>The Burpee Tax · {session.burpee.reps} reps · {formatDuration(session.burpee.seconds)}</p>}
-          {session.burpee === null && <p>The Burpee Tax skipped</p>}
-          <button className="rounded bg-gray-700 px-3 py-2 hover:bg-gray-600" onClick={() => setSession(null)}>Close summary</button>
-        </>
-      )}
       {error && <p role="alert" className="text-red-300">{error}</p>}
     </section>
   );
