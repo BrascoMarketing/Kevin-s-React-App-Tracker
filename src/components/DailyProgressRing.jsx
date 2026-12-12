@@ -16,7 +16,7 @@ export default function DailyProgressRing({ targetSets, loggedSets, viewedLogs }
           <circle cx="60" cy="60" r="43" pathLength="100" strokeDasharray="100"
             strokeDashoffset={100 - Math.min(Math.max(progress - 100, 0), 100)} stroke="#ff924c" strokeWidth="3" />
         </svg>
-        <strong>{targetSets ? <><Counter value={Math.round(progress)} />%</> : "—"}</strong>
+        <strong>{targetSets ? <span className="whitespace-nowrap"><Counter value={Math.round(progress)} />%</span> : "-"}</strong>
       </div>
       <div>
         <p><b><Counter value={loggedSets} /> / {targetSets}</b>Saved sets</p>
