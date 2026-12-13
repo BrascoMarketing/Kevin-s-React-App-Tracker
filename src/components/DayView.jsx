@@ -1,4 +1,5 @@
 import { trendStyle, chartAnimation, crosshair, tracking, floatingTip } from "../utils/chartStyle";
+import { exerciseTooltip, showExerciseTooltip } from "../utils/exerciseTooltip";
 import { loadExerciseLogs } from "../utils/storage";
 import { formatDuration } from "../utils/conditioning";
 import { describeWorkoutSet, getWorkoutVolume, hasVolumeSets, isTimedSet } from "../utils/workoutSets";
@@ -59,6 +60,8 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
       },
       tooltip: {
         ...floatingTip,
+        enabled: false,
+        external: showExerciseTooltip,
         callbacks: {
           label: (context) => {
             const value = timed ? formatDuration(context.raw) : `${context.raw} lbs`;
@@ -96,7 +99,7 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
 
   return (
     <div className="chart-holder h-50 mb-4">
-      <Line plugins={[crosshair]} data={data} options={options} aria-label={`${exerciseName} ${metric} Over Time`} />
+      <Line plugins={[crosshair, exerciseTooltip]} data={data} options={options} aria-label={`${exerciseName} ${metric} Over Time`} />
     </div>
   );
 }

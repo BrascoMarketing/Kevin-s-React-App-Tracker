@@ -86,7 +86,27 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
 .exercise-history .chart-holder { position: relative; min-width: 0; height: 106px; }
 .last-logged { min-width: 0; }
 .last-logged strong { display: block; margin-bottom: 4px; }
-.last-logged > div { display: inline-block; margin-right: 12px; color: white; vertical-align: top; }
+.last-logged > div { display: block; color: white; line-height: 1.6; }
+.exercise-tip {
+  position: fixed;
+  z-index: 40;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 10px 14px;
+  border: 1px solid #52677d;
+  border-radius: 8px;
+  background: #07111bfa;
+  box-shadow: 0 8px 24px #0007;
+  color: #f4f7fb;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  pointer-events: none;
+}
+.exercise-tip strong { display: block; color: var(--lime); }
+.exercise-tip p { white-space: pre-line; }
 .indi-exercise :is(input,textarea) { padding: 10px 14px; border: 1px solid #60768a; border-radius: 6px; background: #080f17; font-size: 1rem; }
 .indi-exercise input { font-size: 1.15rem; }
 .indi-exercise textarea { height: 48px; }
