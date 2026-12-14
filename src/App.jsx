@@ -1,5 +1,6 @@
 import Contours from "./components/Contours";
-import { useState, useEffect } from "react";
+import AmbientMode from "./components/AmbientMode";
+import { useState, useEffect, useRef } from "react";
 import ExerciseFormPanel from "./components/ExerciseFormPanel";
 import ExerciseLibraryColumns from "./components/ExerciseLibraryColumns";
 import DayView from "./components/DayView";
@@ -26,6 +27,7 @@ import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
 
 function App() {
+  const ambient = useRef(null);
   const [today, setToday] = useState(() => localDateString());
   useEffect(() => {
     let timer;
@@ -216,9 +218,11 @@ return (
             {notification}
           </div>
         )}    
-    <Contours />
+    <Contours ambient={ambient} />
+    <AmbientMode dialog={ambient} />
     <div className="dashboard">
         <TrainingHeader date={viewedDate} schedule={weeklySchedule} logs={exerciseLogs}
+          openAmbient={() => ambient.current.showModal()}
           countdownDate={countdownDate} openProfile={() => setIsProfileOpen(true)} />
 
         {isProfileOpen && (

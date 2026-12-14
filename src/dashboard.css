@@ -41,7 +41,18 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
 .masthead img { width: clamp(44px,6vw,84px); padding-right: 16px; border-right: 1px solid #789; }
 .masthead h1 { font-size: clamp(1.5rem,3.1vw,3.1rem); }
 .masthead p { font-size: .85rem; letter-spacing: .39em; text-transform: uppercase; color: var(--muted); }
-.masthead button { margin-left: auto; flex: none; }
+.masthead button { flex: none; }
+.masthead .ambient-launch {
+  margin-left: auto;
+  width: 42px;
+  height: 42px;
+  justify-content: center;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  color: var(--ice);
+  background: #09151dc9;
+}
+.masthead .ambient-launch:hover { color: var(--lime); border-color: currentColor; }
 .masthead button span { padding: 8px; border: 2px solid var(--lime); border-radius: 50%; font: 700 1.35rem var(--display); }
 .masthead b { font-size: 1.35rem; }
 .training-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); border: 1px solid var(--edge); border-radius: 10px; background: #0f1720; }
@@ -166,7 +177,7 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
   .masthead img { width: 10%; padding: 0; border: 0; }
   .masthead h1 { font-size: clamp(1rem,5vw,1.55rem); }
   .masthead p { font-size: .6rem; letter-spacing: .2em; }
-  .masthead button b, .masthead button svg { display: none; }
+  .masthead button b, .masthead .profile-launch svg { display: none; }
   .masthead button span { font-size: 1rem; }
   .training-week li { padding: 7px 2px 16px; text-align: center; }
   .training-week b { font-size: .93rem; }
@@ -208,6 +219,56 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
 .dashboard .training-week { background: #0f1720dc; }
 .dashboard .session-grid .panel, .dashboard .analytics .panel {
   background: linear-gradient(120deg, #14202bd9, #0d141dbe 94%);
+}
+
+/* A transparent modal keeps the dashboard inert without unmounting the workout. */
+html:has(.ambient[open]) { overflow: hidden; }
+body:has(.ambient[open]) :is(.dashboard, .exercise-tip) { opacity: 0; }
+#root:has(.ambient[open]) .contours { opacity: 1; }
+.ambient {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e7f7ff;
+}
+.ambient::backdrop { background: transparent; }
+.ambient-tools {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  padding: 4px;
+  background: #06101cba;
+  border: 1px solid #c1eeff30;
+  border-radius: 28px;
+}
+.ambient-tools button { width: 44px; height: 44px; padding: 11px; border-radius: 50%; }
+.ambient-tools button:hover, .ambient-tools button:focus-visible { background: #a9eaff22; }
+.ambient-tools [aria-pressed="true"] { color: var(--lime); }
+.ambient time, .ambient p {
+  position: absolute;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow: 0 2px 12px #020912;
+  pointer-events: none;
+}
+.ambient time { font: 700 clamp(1.6rem, 3vw, 3rem)/1 var(--display); font-variant-numeric: tabular-nums; opacity: .75; white-space: nowrap; }
+.ambient p { bottom: 100px; background: #07111be6; padding: 12px; border-radius: 8px; }
+@media (hover: hover) {
+  .ambient.idle { cursor: none; }
+  .ambient.idle .ambient-tools { opacity: 0; pointer-events: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard, .contours { transition: opacity .65s ease; }
+  .ambient-tools { transition: opacity .4s ease; }
 }
 
 /* Workout recap */

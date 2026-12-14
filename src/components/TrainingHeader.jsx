@@ -1,7 +1,7 @@
 import { Cog6ToothIcon, CheckIcon } from "@heroicons/react/24/solid";
 import { getCountdownDays } from "../utils/countdown";
 
-export default function TrainingHeader({ date, schedule, logs, countdownDate, openProfile }) {
+export default function TrainingHeader({ date, schedule, logs, countdownDate, openProfile, openAmbient }) {
   const logged = new Set(logs.filter(log => log.completed).map(log => new Date(log.date).toDateString()));
   const remaining = getCountdownDays(countdownDate, date);
   return (
@@ -12,7 +12,13 @@ export default function TrainingHeader({ date, schedule, logs, countdownDate, op
           <h1>Operation Second Chapter</h1>
           <p>Physical readiness</p>
         </div>
-        <button onClick={openProfile} aria-label="Profile and settings">
+        <button className="ambient-launch" onClick={openAmbient} title="Ambient Mode" aria-label="Ambient Mode" aria-haspopup="dialog">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+            <path d="M1 20 9 6l8 14H1Zm12-7 3-5 7 12h-6M6 11l3 2 2.8-2" />
+            <circle cx="18" cy="4" r="2" />
+          </svg>
+        </button>
+        <button className="profile-launch" onClick={openProfile} aria-label="Profile and settings">
           <Cog6ToothIcon width="24" />
           <span>KA</span><b>Kevin Adams</b>
         </button>
