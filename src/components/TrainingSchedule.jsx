@@ -1,11 +1,14 @@
 import "./TrainingSchedule.css";
 
+const couchTo5k = "Couch to 5K";
+const couchTo5kWithCore = `${couchTo5k} + Core Circuit`;
+
 const weeklySchedule = [
-  ["Sunday", "Ruck", "—"],
+  ["Sunday", couchTo5k, "Recovery / Mobility"],
   ["Monday", "Push", "HIIT"],
-  ["Tuesday", "Pull", "Core Circuit"],
+  ["Tuesday", "Pull", couchTo5kWithCore],
   ["Wednesday", "Legs", "—"],
-  ["Thursday", "Core", "Run/Walk"],
+  ["Thursday", "Core", couchTo5k],
   ["Friday", "Push Two", "HIIT"],
   ["Saturday", "Pull", "Core Circuit"],
 ];
@@ -20,7 +23,8 @@ const coreCircuit = [
 const activityColors = {
   HIIT: "text-orange-400",
   "Core Circuit": "text-blue-400",
-  "Run/Walk": "text-green-500",
+  [couchTo5k]: "text-green-400",
+  [couchTo5kWithCore]: "text-green-400",
 };
 
 export default function TrainingSchedule({ viewedDayName }) {
@@ -61,13 +65,34 @@ export default function TrainingSchedule({ viewedDayName }) {
                     </span>
                   )}
                 </th>
-                <td className="py-2 pr-2">{workout}</td>
+                <td className={`py-2 pr-2 ${activityColors[workout] ?? ""}`}>{workout}</td>
                 <td className={`py-2 ${activityColors[activity] ?? ""}`}>{activity}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
+
+      <div className="space-y-2 border-t border-white/20 pt-4">
+        <h3 className="font-semibold">Running frequency and recovery spacing</h3>
+        <ul className="grid grid-cols-7 gap-1 text-center text-xs">
+          {weeklySchedule.map(([day, workout, activity]) => {
+            const isRunDay = workout === couchTo5k || activity.startsWith(couchTo5k);
+
+            return (
+              <li key={day}>
+                <span className="block text-gray-300">{day.slice(0, 3)}</span>
+                <span className={`mt-1 block rounded-md py-2 ${isRunDay ? "bg-green-400/[0.15] font-semibold text-green-300" : "bg-white/5 text-gray-300"}`}>
+                  {isRunDay ? "Run" : "Lift"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-sm text-gray-300">
+          Runs are spaced 48 hours from Sunday to Tuesday, 48 hours from Tuesday to Thursday, and 72 hours from Thursday to Sunday.
+        </p>
+      </div>
 
       <div className="space-y-2">
         <h3 id="core-circuit-heading" className="font-semibold text-blue-400">Core Circuit</h3>
@@ -98,11 +123,8 @@ export default function TrainingSchedule({ viewedDayName }) {
         <h3 className="mb-2 font-semibold">Training Notes</h3>
         <ul className="list-disc space-y-1 pl-5 text-sm text-gray-300">
           <li><strong>HIIT:</strong> 10–15 minutes of quality conditioning.</li>
-          <li><strong>Run/Walk:</strong> 20–30 minutes at a sustainable aerobic pace.</li>
-          <li><strong>Ruck:</strong> Progress distance, pace or weight individually.</li>
           <li><strong>Core Circuit:</strong> Prioritize controlled movement and proper form. Avoid training to failure.</li>
           <li><strong>Wednesday:</strong> No additional conditioning after leg day.</li>
-          <li><strong>Sunday:</strong> Periodically substitute a 1.5-mile run assessment for the ruck, or take a recovery day when needed.</li>
           <li><strong>Fitness Assessments:</strong> Track performance, identify weaknesses, and adjust training accordingly.</li>
           <li><strong>Burpee Tax:</strong> Counts toward total conditioning workload. Reduce or skip when recovery demands it.</li>
         </ul>
