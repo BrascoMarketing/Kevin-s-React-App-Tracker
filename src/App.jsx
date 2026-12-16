@@ -1,8 +1,7 @@
 import Contours from "./components/Contours";
 import AmbientMode from "./components/AmbientMode";
 import { useState, useEffect, useRef } from "react";
-import ExerciseFormPanel from "./components/ExerciseFormPanel";
-import ExerciseLibraryColumns from "./components/ExerciseLibraryColumns";
+import SettingsModal from "./components/SettingsModal";
 import DayView from "./components/DayView";
 import VolumeChart from "./components/VolumeChart";
 import WorkoutTypeVolumeChart from "./components/WorkoutTypeVolumeChart";
@@ -11,8 +10,6 @@ import CalendarPanel from "./components/CalendarPanel";
 import DailyProgressRing from './components/DailyProgressRing';
 import TrainingHeader from "./components/TrainingHeader";
 import UserProfileModal from "./components/UserProfileModal";
-import CategoryManager from "./components/CategoryManager";
-import ConditioningSettings from "./components/ConditioningSettings";
 import { useReporting } from "./utils/useReporting";
 import TrainingReport, { PeriodPicker } from "./components/TrainingReport";
 import { kickoffDefault, shift } from "./utils/reports";
@@ -25,11 +22,11 @@ import TrainingSchedule from "./components/TrainingSchedule";
 import CouchTo5k from "./components/CouchTo5k";
 import { loadRunProgress } from "./utils/couchTo5k";
 import { availableAssessments, loadAssessments, localDateString } from "./utils/assessments";
-import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
 
 function App() {
   const ambient = useRef(null);
+  const settingsDialog = useRef(null);
   const [today, setToday] = useState(() => localDateString());
   useEffect(() => {
     let timer;
@@ -230,7 +227,8 @@ return (
     <Contours ambient={ambient} />
     <AmbientMode dialog={ambient} />
     <div className="dashboard">
-        <TrainingHeader date={viewedDate} schedule={weeklySchedule} logs={exerciseLogs}
+        <TrainingHeader date={viewedDate} onSelectDate={setViewedDate} schedule={weeklySchedule} logs={exerciseLogs}
+          openSettings={() => settingsDialog.current.showModal()}
           openAmbient={() => ambient.current.showModal()}
           countdownDate={countdownDate} openProfile={() => setIsProfileOpen(true)} />
 
@@ -268,6 +266,7 @@ return (
               exerciseCategories={exerciseCategories}
               categoryOrder={categoryOrder} // <- this must exist
               viewedDate={viewedDate}
+              isPast={localDateString(viewedDate) < today}
               setViewedDate={setViewedDate}
               setExerciseLogs={setExerciseLogs}
               renderFinish={(ready) => (
@@ -297,7 +296,6 @@ return (
           {due ? "Weekly backup due / Open backup settings" : "Manage backups"}
           {backup.verified && " / Last verified " + backup.verified}
         </button>
-        <TrainingReport report={report} history={exerciseLogs} conditioning={conditioningLogs} assessments={assessments} />
         <div className="analytics">
             <section className="panel">
               <h2>Total Volume / {report.label}</h2>
@@ -311,51 +309,21 @@ return (
 
         <FitnessAssessments data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
         <TrainingSchedule viewedDayName={viewedDayName} />
+        <TrainingReport report={report} history={exerciseLogs} conditioning={conditioningLogs} assessments={assessments} />
 
-        <ConditioningSettings settings={conditioning} onSave={saveConditioning} />
-
-        {/* Second Row */}
-        <div className="pt-4 space-y-4">
-          <ExerciseLibraryColumns
-            exercises={exercises}
-            setExercises={setExercises}
-            categoryOrder={categoryOrder}
-            setCategoryOrder={setCategoryOrder}
-            setNotification={setNotification}
-            exerciseCategories={exerciseCategories}
-          />
-
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="">
-            <CategoryManager
-              setNotification={setNotification}
-              setCategories={setExerciseCategories}
-              categories={exerciseCategories}
-              categoryOrder={categoryOrder}
-              setCategoryOrder={setCategoryOrder}
-            />
-          </div>
-          <div className="">
-            <WeeklyScheduleBuilder
-              exerciseCategories={exerciseCategories}
-              setWeeklySchedule={setWeeklySchedule}
-            />
-          </div>
-          <div className="">
-              <ExerciseFormPanel
-                exercises={exercises}
-                setExercises={setExercises}
-                categoryOrder={categoryOrder}
-                setCategoryOrder={setCategoryOrder}
-                exerciseCategories={exerciseCategories}
-                setNotification={setNotification} 
-              />
-            </div>
-        </div>
-
-
+        <SettingsModal
+          dialog={settingsDialog}
+          conditioning={conditioning}
+          saveConditioning={saveConditioning}
+          exercises={exercises}
+          setExercises={setExercises}
+          categoryOrder={categoryOrder}
+          setCategoryOrder={setCategoryOrder}
+          exerciseCategories={exerciseCategories}
+          setExerciseCategories={setExerciseCategories}
+          weeklySchedule={weeklySchedule}
+          setWeeklySchedule={setWeeklySchedule}
+        />
     </div>
     </>
   );  

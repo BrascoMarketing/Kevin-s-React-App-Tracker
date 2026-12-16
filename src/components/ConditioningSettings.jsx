@@ -34,8 +34,8 @@ export default function ConditioningSettings({ settings, onSave }) {
   }
 
   return (
-    <details className="rounded-xl border border-white/20 bg-white/10 p-4 text-white shadow-lg">
-      <summary className="cursor-pointer text-lg font-bold">Conditioning Settings</summary>
+    <section>
+      <h2>Conditioning Settings</h2>
       <form className="mt-4 space-y-4" onSubmit={(event) => {
         event.preventDefault();
         if (valid) {
@@ -89,6 +89,6 @@ export default function ConditioningSettings({ settings, onSave }) {
         <button disabled={!valid} className="rounded bg-blue-600 px-3 py-2 disabled:opacity-50">Save conditioning settings</button>
         {saved && <p role="status" className="text-green-400">Settings saved.</p>}
       </form>
-    </details>
+    </section>
   );
 }

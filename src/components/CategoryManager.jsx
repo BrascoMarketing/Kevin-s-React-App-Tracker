@@ -4,7 +4,9 @@ import { PencilIcon } from "@heroicons/react/24/solid";
 import { TrashIcon } from "@heroicons/react/24/solid";
 import { getCategoryColor } from "../utils/categoryColors";
 
-export default function CategoryManager({ setNotification, setCategories, categories, setCategoryOrder }) {  
+export default function CategoryManager({
+  setNotification, setCategories, categories, setCategoryOrder, setExercises, schedule, onScheduleChange,
+}) {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [error, setError] = useState("");
   const [hasLoadedCategories, setHasLoadedCategories] = useState(false);  // Flag to prevent premature saving
@@ -36,7 +38,7 @@ useEffect(() => {
   setCategories(loadedCategories);
   localStorage.setItem("exerciseCategories", JSON.stringify(loadedCategories));
   setHasLoadedCategories(true);  // Now safe to start saving
-}, []);
+}, [setCategories]);
 
   // Save only when categories have fully loaded
   useEffect(() => {
@@ -67,18 +69,20 @@ useEffect(() => {
     setTimeout(() => setNotification(""), 3000);
   };
 
+  function updateSchedule(oldName, newName) {
+    const updated = { ...schedule };
+    for (const [day, category] of Object.entries(schedule)) {
+      if (category === oldName) updated[day] = newName;
+    }
+    onScheduleChange(updated);
+  }
+
   const handleDeleteCategory = (id) => {
   const deletedCategory = categories.find(cat => cat.id === id);
   const updatedCategories = categories.filter((cat) => cat.id !== id);
   setCategories(updatedCategories);
 
-  // Remove from weekly schedule if assigned
-  const savedSchedule = JSON.parse(localStorage.getItem("weeklySchedule")) || {};
-  const updatedSchedule = {};
-  for (const [day, assignedCategory] of Object.entries(savedSchedule)) {
-    updatedSchedule[day] = assignedCategory === deletedCategory.name ? "Rest" : assignedCategory;
-  }
-  localStorage.setItem("weeklySchedule", JSON.stringify(updatedSchedule));
+  updateSchedule(deletedCategory.name, "Rest");
 
   setNotification(`Category "${deletedCategory.name}" deleted and schedule updated.`);
   setTimeout(() => setNotification(""), 3000);
@@ -90,23 +94,34 @@ const handleRenameCategory = (id, newName) => {
   if (!targetCategory) return; // Exit if not found
 
   const oldName = targetCategory.name;
+  if (!newName.trim() || oldName === newName) return;
 
-  // 1. Update exerciseCategories
+  if (categories.some(cat => cat.id !== id && cat.name.toLowerCase() === newName.toLowerCase())) {
+    setError("Category already exists");
+    setTimeout(() => setError(""), 3000);
+    return;
+  }
+
   const updatedCategories = categories.map((cat) =>
     cat.id === id ? { ...cat, name: newName } : cat
   );
   setCategories(updatedCategories);
 
-  // 2. Sync weekly schedule if this category was assigned to any day
-  const savedSchedule = JSON.parse(localStorage.getItem("weeklySchedule")) || {};
-  const updatedSchedule = {};
-  for (const [day, assignedCategory] of Object.entries(savedSchedule)) {
-    updatedSchedule[day] =
-      assignedCategory === oldName ? newName : assignedCategory;
-  }
-  localStorage.setItem("weeklySchedule", JSON.stringify(updatedSchedule));
+  updateSchedule(oldName, newName);
 
-  // 3. Sync categoryOrder keys if they exist
+  setExercises(previous => {
+    const updated = { ...previous };
+    for (const [exerciseId, exercise] of Object.entries(previous)) {
+      if (Array.isArray(exercise.type) && exercise.type.includes(oldName)) {
+        updated[exerciseId] = {
+          ...exercise,
+          type: exercise.type.map(name => name === oldName ? newName : name),
+        };
+      }
+    }
+    return updated;
+  });
+
   setCategoryOrder((prevOrder) => {
     if (!prevOrder[oldName]) return prevOrder; // Skip if category isn't used
     const updatedOrder = { ...prevOrder };
@@ -115,7 +130,6 @@ const handleRenameCategory = (id, newName) => {
     return updatedOrder;
   });
 
-  // 4. Notify success
   setNotification(`Category renamed to "${newName}"`);
   setTimeout(() => setNotification(""), 3000);
 };
@@ -132,15 +146,16 @@ const [renameTargetId, setRenameTargetId] = useState(null);
   {categories.map((cat) => (
     <li key={cat.id} className="p-2 border border-gray-700 rounded flex justify-between items-center bg-zinc-800 text-white shadow hover:bg-gray-700 transition-colors">
       {renameTargetId === cat.id ? (
-        <div className="flex space-x-2">
+        <div className="flex w-full gap-2">
           <input
+            aria-label="Category name"
             value={renameInput}
             onChange={(e) => setRenameInput(e.target.value)}
             className="bg-gray-700 text-white border border-gray-600 p-1 rounded"
           />
           <button
             onClick={() => {
-              handleRenameCategory(cat.id, renameInput);
+              handleRenameCategory(cat.id, renameInput.trim());
               setRenameTargetId(null);
               setRenameInput("");
             }}
@@ -161,7 +176,7 @@ const [renameTargetId, setRenameTargetId] = useState(null);
       ) : (
         <>
           <span>{cat.name}</span>
-          <div className="flex items-center space-x-2">
+          <div className="flex shrink-0 items-center gap-2">
             <input
               type="color"
               aria-label={`Chart color for ${cat.name}`}
@@ -176,6 +191,7 @@ const [renameTargetId, setRenameTargetId] = useState(null);
               className="h-8 w-9 cursor-pointer rounded border border-gray-600 bg-zinc-800 p-0.5"
             />
             <button
+              aria-label={`Rename ${cat.name}`}
               onClick={() => {
                 setRenameTargetId(cat.id);
                 setRenameInput(cat.name);
@@ -185,6 +201,7 @@ const [renameTargetId, setRenameTargetId] = useState(null);
               <PencilIcon className="h-4 w-4" />
             </button>
             <button
+              aria-label={`Delete ${cat.name}`}
               onClick={() => handleDeleteCategory(cat.id)}
               className="text-red-400"
             >

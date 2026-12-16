@@ -50,13 +50,9 @@ button.completion {
 label.target-label {
     margin-top: 18px !important;
 }
-.draggable {
-  top: auto !important;
-  left: auto !important;
-}
 
-/* Completed sets and history remain available through Show Stats. */
+/* Past workouts show their logged sets even in the compact view. */
 .showsetsNo .completed-exercise .exercise-history,
-.showsetsNo .completed-exercise .sets-done {
+.workout:not(.past-workout) .showsetsNo .completed-exercise .sets-done {
   display: none;
 }

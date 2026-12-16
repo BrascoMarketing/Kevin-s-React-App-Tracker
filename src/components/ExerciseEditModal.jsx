@@ -1,13 +1,19 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import CategorySwitch from "./CategorySwitch";
 
 export default function ExerciseEditModal({
   exercise,
   onClose,
+  onSave,
   setExercises,
   setCategoryOrder,
   exerciseCategories,
 }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+
   const [name, setName] = useState(exercise.name);
   const [targetSets, setTargetSets] = useState(exercise.targetSets || 3);
   const [types, setTypes] = useState(exercise.type || []);
@@ -80,14 +86,15 @@ export default function ExerciseEditModal({
     return updatedOrder;
   });
 
-  onClose();
+  onSave(updated);
+  dialog.current.close();
 };
 
 
   return (
-    <div className="modal-backdrop fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
-      <div className="bg-zinc-900 text-white p-6 rounded-lg space-y-4 w-full max-w-md">
-        <h2 className="text-xl font-bold mb-4">Edit {name}</h2>
+    <dialog ref={dialog} onClose={onClose} aria-labelledby="exercise-edit-heading">
+      <div className="space-y-4">
+        <h2 id="exercise-edit-heading" className="text-xl font-bold mb-4">Edit {name}</h2>
 
         <input
           type="text"
@@ -151,7 +158,7 @@ export default function ExerciseEditModal({
         </label>}
 
         <div className="flex justify-end space-x-2 mt-4">
-          <button onClick={onClose} className="px-3 py-1 rounded bg-gray-600 hover:bg-gray-500">
+          <button onClick={() => dialog.current.close()} className="px-3 py-1 rounded bg-gray-600 hover:bg-gray-500">
             Cancel
           </button>
           <button onClick={handleSave} className="px-3 py-1 rounded bg-green-600 hover:bg-green-500">
@@ -159,6 +166,6 @@ export default function ExerciseEditModal({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

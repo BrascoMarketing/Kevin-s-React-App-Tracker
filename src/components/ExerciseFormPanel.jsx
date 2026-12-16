@@ -41,10 +41,7 @@ export default function ExerciseFormPanel({
     const updatedOrder = { ...prevOrder };
 
     finalTypes.forEach((cat) => {
-      if (!updatedOrder[cat]) {
-        updatedOrder[cat] = [];
-      }
-      updatedOrder[cat].push(newExerciseId);
+      updatedOrder[cat] = [...(prevOrder[cat] || []), newExerciseId];
     });
 
     return updatedOrder;

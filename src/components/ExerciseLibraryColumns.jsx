@@ -12,11 +12,11 @@ export default function ExerciseLibraryColumns({
   setExercises,
   categoryOrder,
   setCategoryOrder,
-  exerciseCategories
+  exerciseCategories,
+  setNotification
 }) {
 
   const [editingExercise, setEditingExercise] = useState(null);
-  const [notification, setNotification] = useState("");
 
 // Handle soft or permanent delete
 const handleDeleteExercise = (id) => {
@@ -88,18 +88,12 @@ const handleDeleteExercise = (id) => {
 
   return (
     <>
-      {notification && (
-        <div className="fixed top-0 left-0 w-full bg-green-600 text-white text-center py-2 z-50 shadow-md">
-          {notification}
-        </div>
-      )}
-
       <DragDropContext onDragEnd={handleDragEnd}>
-  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 relative">
+  <div className="exercise-library">
     {Object.keys(categoryOrder)
       .filter((category) => category !== "Rest")
       .map((category) => (
-        <div key={category} className="relative bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
+        <div key={category} className="relative bg-white/10 border border-white/20 rounded-xl p-4 shadow-lg">
           <h3 className="text-white text-lg font-bold mb-2">{category}</h3>
           <Droppable droppableId={category}>
             {(provided) => (
@@ -108,13 +102,13 @@ const handleDeleteExercise = (id) => {
                   const ex = exercises[id];
 
                   const exerciseContent = (
-                    <div className="flex text-white justify-between items-center w-full">
+                    <div className="flex min-w-0 gap-2 text-white justify-between items-center w-full">
                       <span>{ex.name}</span>
-                      <div className="flex space-x-2">
-                        <button onClick={() => setEditingExercise(ex)} className="text-yellow-400">
+                      <div className="flex shrink-0">
+                        <button aria-label={`Edit ${ex.name}`} onClick={() => setEditingExercise(ex)} className="p-2 text-yellow-400">
                           <PencilIcon className="h-4 w-4" />
                         </button>
-                        <button onClick={() => handleDeleteExercise(id)} className="text-red-400">
+                        <button aria-label={`Remove ${ex.name}`} onClick={() => handleDeleteExercise(id)} className="p-2 text-red-400">
                           <TrashIcon className="h-4 w-4" />
                         </button>
                       </div>
@@ -130,7 +124,7 @@ const handleDeleteExercise = (id) => {
                           {...provided.dragHandleProps}
                           className="draggable flex p-2 border border-gray-700 rounded bg-zinc-800 shadow hover:bg-gray-700 transition-colors w-full"
                         >
-                          <span className="text-white mr-2">⋮⋮ </span> {exerciseContent}
+                          <span className="shrink-0 text-white mr-2" aria-hidden="true">⋮⋮</span> {exerciseContent}
                         </li>
                       )}
                     </Draggable>
@@ -151,12 +145,10 @@ const handleDeleteExercise = (id) => {
         <ExerciseEditModal
           exercise={editingExercise}
           setExercises={setExercises} 
-          categoryOrder={categoryOrder}
           setCategoryOrder={setCategoryOrder}
           exerciseCategories={exerciseCategories}
           onClose={() => setEditingExercise(null)}
           onSave={(updatedExercise) => {
-            setExercises((prev) => ({ ...prev, [updatedExercise.id]: updatedExercise }));
             setNotification(`${updatedExercise.name} updated successfully!`);
             setTimeout(() => setNotification(""), 3000);
           }}

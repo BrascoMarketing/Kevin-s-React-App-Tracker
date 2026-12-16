@@ -1,7 +1,7 @@
 import { Cog6ToothIcon, CheckIcon } from "@heroicons/react/24/solid";
 import { getCountdownDays } from "../utils/countdown";
 
-export default function TrainingHeader({ date, schedule, logs, countdownDate, openProfile, openAmbient }) {
+export default function TrainingHeader({ date, onSelectDate, schedule, logs, countdownDate, openProfile, openAmbient, openSettings }) {
   const logged = new Set(logs.filter(log => log.completed).map(log => new Date(log.date).toDateString()));
   const remaining = getCountdownDays(countdownDate, date);
   return (
@@ -18,8 +18,10 @@ export default function TrainingHeader({ date, schedule, logs, countdownDate, op
             <circle cx="18" cy="4" r="2" />
           </svg>
         </button>
-        <button className="profile-launch" onClick={openProfile} aria-label="Profile and settings">
-          <Cog6ToothIcon width="24" />
+        <button className="settings-launch" onClick={openSettings} title="Settings" aria-label="Settings" aria-haspopup="dialog">
+          <Cog6ToothIcon width="24" aria-hidden="true" />
+        </button>
+        <button className="profile-launch" onClick={openProfile} title="Profile and backups" aria-label="Profile and backups" aria-haspopup="dialog">
           <span>KA</span><b>Kevin Adams</b>
         </button>
       </div>
@@ -29,11 +31,21 @@ export default function TrainingHeader({ date, schedule, logs, countdownDate, op
           day.setDate(date.getDate() - date.getDay() + i);
           const name = day.toLocaleDateString("en-US", { weekday: "long" });
           const selected = i === date.getDay();
+          const workout = schedule[name] || "Rest";
+          const hasLog = logged.has(day.toDateString());
+          const fullDate = day.toLocaleDateString("en-US", { dateStyle: "full" });
           return (
-            <li key={name} aria-current={selected ? "date" : undefined}>
-              <b>{name.slice(0, 3)} <span>{day.getDate()}</span></b>
-              <small>{schedule[name] || "Rest"}</small>
-              {logged.has(day.toDateString()) && <CheckIcon width="18" aria-label="Workout logged" />}
+            <li key={name}>
+              <button
+                type="button"
+                aria-current={selected ? "date" : undefined}
+                aria-label={`${fullDate}, ${workout}${hasLog ? ", workout logged" : ""}`}
+                onClick={() => onSelectDate(day)}
+              >
+                <b>{name.slice(0, 3)} <span>{day.getDate()}</span></b>
+                <small>{workout}</small>
+                {hasLog && <CheckIcon width="18" aria-hidden="true" />}
+              </button>
             </li>
           );
         })}

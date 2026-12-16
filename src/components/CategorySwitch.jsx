@@ -5,6 +5,7 @@ export default function CategorySwitch({ label, isChecked, onChange }) {
   return (
     <div className="flex items-center space-x-2">
       <Switch
+        aria-label={label}
         checked={isChecked}
         onChange={onChange}
         className={`${isChecked ? 'bg-blue-700' : 'bg-gray-700'}

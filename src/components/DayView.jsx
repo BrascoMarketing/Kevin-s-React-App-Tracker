@@ -4,7 +4,7 @@ import { loadExerciseLogs } from "../utils/storage";
 import { formatDuration } from "../utils/conditioning";
 import { describeWorkoutSet, getWorkoutVolume, hasVolumeSets, isTimedSet } from "../utils/workoutSets";
 import { getCategoryColor } from "../utils/categoryColors";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CalendarDaysIcon, PlusIcon, TrashIcon, ArrowUturnLeftIcon, CheckBadgeIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
 import { Line } from 'react-chartjs-2';
@@ -163,8 +163,8 @@ function ExerciseHistory({ id, logs }) {
   );
 }
 
-export default function DayView({ exercises, exerciseCategories, categoryOrder, viewedDate, setViewedDate, setExerciseLogs, renderFinish }) {
-  const [exerciseStates, setExerciseStates] = useState({});
+export default function DayView({ exercises, exerciseCategories, categoryOrder, viewedDate, isPast, setViewedDate, setExerciseLogs, renderFinish }) {
+  const [drafts, setDrafts] = useState({});
   const [bonusSelection, setBonusSelection] = useState({});
   const [openHistoryKey, setOpenHistoryKey] = useState(null);
   const viewedCategory = getCategoryForDate(viewedDate);
@@ -174,22 +174,39 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
   const exercisesForToday = exerciseIdsForToday.map((id) => exercises[id]).filter(Boolean);
   const savedLogs = loadExerciseLogs();
   const viewedDay = viewedDate.toDateString();
+  const dayLogs = savedLogs.filter((log) => new Date(log.date).toDateString() === viewedDay);
+  const recordedBonus = dayLogs.find((log) => log.bonus);
+  const loggedExercises = new Map(dayLogs.map(log => [log.exerciseId, log]));
+
+  function exerciseState(id) {
+    return drafts[getExerciseDayKey(id, viewedDate)] ?? loggedExercises.get(id);
+  }
+
+  function updateDraft(key, values) {
+    setDrafts(previous => ({ ...previous, [key]: values }));
+  }
+
   const scheduledExerciseIds = new Set(
     viewedCategory === "Rest" ? [] : exercisesForToday.map((exercise) => exercise.id)
   );
-  const otherNotes = savedLogs.filter((log) =>
-    new Date(log.date).toDateString() === viewedDay &&
-    !scheduledExerciseIds.has(log.exerciseId) &&
-    (log.note || log.sets.some((set) => set.note))
+  const primaryReady = exercisesForToday.every((exercise) => exerciseState(exercise.id)?.completed);
+  const bonusOptions = Object.values(exercises).filter((exercise) =>
+    !scheduledExerciseIds.has(exercise.id) && !dayLogs.some((log) => log.exerciseId === exercise.id && !log.bonus)
   );
-  const otherWorkoutNotes = otherNotes.length > 0 && (
+  const bonusId = recordedBonus?.exerciseId ?? bonusSelection[viewedDay] ?? "";
+  const bonus = primaryReady ? bonusOptions.find((exercise) => exercise.id === bonusId) : null;
+  const workoutExercises = bonus ? [...exercisesForToday, bonus] : exercisesForToday;
+  const otherLogs = dayLogs.filter(log =>
+    !scheduledExerciseIds.has(log.exerciseId) && (viewedCategory === "Rest" || log.exerciseId !== bonus?.id)
+  );
+  const otherWorkoutLogs = otherLogs.length > 0 && (
     <section className="mt-4 text-white">
-      <h3 className="font-semibold mb-2">Workout Notes</h3>
-      {otherNotes.map((log) => (
+      <h3 className="font-semibold mb-2">Other logged exercises</h3>
+      {otherLogs.map((log) => (
         <div key={log.exerciseId} className="mb-2">
           <strong>{log.name}</strong>
           {log.note && <p className="whitespace-pre-wrap break-words">{log.note}</p>}
-          {log.sets.map((set, index) => set.note && (
+          {log.sets.map((set, index) => (
             <div key={index}>
               <span className="text-sm">Set {index + 1}: {describeWorkoutSet(set)}</span>
               <SetNote note={set.note} />
@@ -210,31 +227,6 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
     setIsShowSets(!isShowSets);
   };
 
-  useEffect(() => {
-    const initialStates = {};
-    savedLogs.forEach((log) => {
-      const dayKey = getExerciseDayKey(log.exerciseId, new Date(log.date));
-      initialStates[dayKey] = {
-        sets: log.sets,
-        completed: log.completed,
-        completedDate: log.date,
-        note: log.note,
-      };
-    });
-    setExerciseStates(initialStates);
-  }, [viewedDate]);
-
-  const primaryReady = exercisesForToday.every((exercise) =>
-    exerciseStates[getExerciseDayKey(exercise.id, viewedDate)]?.completed
-  );
-  const dayLogs = savedLogs.filter((log) => new Date(log.date).toDateString() === viewedDay);
-  const recordedBonus = dayLogs.find((log) => log.bonus);
-  const bonusOptions = Object.values(exercises).filter((exercise) =>
-    !scheduledExerciseIds.has(exercise.id) && !dayLogs.some((log) => log.exerciseId === exercise.id && !log.bonus)
-  );
-  const bonusId = recordedBonus?.exerciseId ?? bonusSelection[viewedDay] ?? "";
-  const bonus = primaryReady ? bonusOptions.find((exercise) => exercise.id === bonusId) : null;
-  const workoutExercises = bonus ? [...exercisesForToday, bonus] : exercisesForToday;
   const bonusPicker = primaryReady && (
     <div className="mb-3 text-sm text-white">
       {recordedBonus ? (
@@ -251,7 +243,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
       )}
     </div>
   );
-  const bonusReady = !bonus || exerciseStates[getExerciseDayKey(bonus.id, viewedDate)]?.completed;
+  const bonusReady = !bonus || exerciseState(bonus.id)?.completed;
 
   const workout = viewedCategory === "Rest" ? (
     <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg text-white flex-1">
@@ -262,10 +254,10 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
       ) : (
         <p>No workout data available for this week. Enjoy your rest day!</p>
       )}
-      {otherWorkoutNotes}
+      {otherWorkoutLogs}
     </div>
   ) : (
-    <div className="panel workout">
+    <div className={isPast ? "panel workout past-workout" : "panel workout"}>
       <div className="workout-title">
         <div>
           <h2>{viewedCategory}{["Pull", "Push", "Legs"].includes(viewedCategory) && " Day"}</h2>
@@ -290,7 +282,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
           <div className="scroll-window">
             {workoutExercises.map((ex) => {
               const stateKey = getExerciseDayKey(ex.id, viewedDate);
-              const currentState = exerciseStates[stateKey] || { sets: [], completed: false };
+              const currentState = exerciseState(ex.id) || { sets: [], completed: false };
               const exerciseLogs = savedLogs
                 .filter((log) => log.exerciseId === ex.id)
                 .sort((a, b) => b.date - a.date);
@@ -352,7 +344,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       timed={ex.timed}
                       onAddSet={(set) => {
                         const updatedSets = [...currentState.sets, set];
-                        setExerciseStates({ ...exerciseStates, [stateKey]: { ...currentState, sets: updatedSets } });
+                        updateDraft(stateKey, { ...currentState, sets: updatedSets });
                       }}
                       useBodyweight={ex.useBodyweight}
                       userBodyWeight={parseFloat(localStorage.getItem("userBodyWeight") || 0)}
@@ -366,15 +358,15 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                           <span>Set {i + 1}</span> {describeWorkoutSet(set)}
                           <SetNote note={set.note} />
                         </div>
-                        <button aria-label={`Delete set ${i + 1}`}
+                        {(!currentState.completed || isShowSets) && <button aria-label={`Delete set ${i + 1}`}
                           onClick={() => {
                             const updatedSets = currentState.sets.filter((_, index) => index !== i);
-                            setExerciseStates({ ...exerciseStates, [stateKey]: { ...currentState, sets: updatedSets } });
+                            updateDraft(stateKey, { ...currentState, sets: updatedSets });
                           }}
                           className="text-red-400 hover:underline"
                         >
                           <TrashIcon className="h-4 w-4" />
-                        </button>
+                        </button>}
                       </li>
                     ))}
                   </ul>
@@ -395,10 +387,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                         rows={2}
                         value={currentState.note ?? ""}
                         onChange={(event) => {
-                          setExerciseStates({
-                            ...exerciseStates,
-                            [stateKey]: { ...currentState, note: event.target.value },
-                          });
+                          updateDraft(stateKey, { ...currentState, note: event.target.value });
                         }}
                       />
                     </label>
@@ -409,11 +398,6 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       onClick={() => {
                         const newCompleted = !currentState.completed;
                         const note = currentState.note?.trim() || "";
-                        setExerciseStates({
-                          ...exerciseStates,
-                          [stateKey]: { ...currentState, note, completed: newCompleted, completedDate: Date.now() },
-                        });
-
                         if (newCompleted) {
                           const updatedLogs = loadExerciseLogs().filter(
                             (log) =>
@@ -433,6 +417,11 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                           };
                           updatedLogs.push(logEntry);
                           localStorage.setItem("exerciseLogs", JSON.stringify(updatedLogs));
+                          setDrafts(previous => {
+                            const remaining = { ...previous };
+                            delete remaining[stateKey];
+                            return remaining;
+                          });
                           setExerciseLogs(updatedLogs);
                           // Dispatch custom event
                           window.dispatchEvent(new Event('exerciseLogsUpdated'));
@@ -450,7 +439,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       </p>
                       <button
                         onClick={() => {
-                          setExerciseStates({ ...exerciseStates, [stateKey]: { ...currentState, completed: false } });
+                          updateDraft(stateKey, { ...currentState, completed: false });
                         }}
                         aria-label={`Undo completion of ${ex.name}`}
                         className="text-yellow-400 hover:underline"
@@ -465,7 +454,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
           </div>
         </div>
       )}
-      {otherWorkoutNotes}
+      {otherWorkoutLogs}
     </div>
   );
 

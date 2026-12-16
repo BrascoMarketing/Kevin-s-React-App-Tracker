@@ -1,0 +1,112 @@
+html:has(.settings-modal[open]) { overflow: hidden; }
+.dashboard > dialog.settings-modal, .settings-modal dialog {
+  width: min(1100px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #101a25;
+  color: #f4f7fb;
+  box-shadow: 0 24px 80px #0009;
+  overscroll-behavior: contain;
+}
+.settings-modal::backdrop, .settings-modal dialog::backdrop { background: #02070dd9; }
+.settings-frame {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(740px, 90dvh);
+}
+.settings-frame > header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--edge);
+}
+.settings-frame > header button { padding: 9px; border-radius: 8px; }
+.settings-frame nav {
+  padding: 18px 12px;
+  border-right: 1px solid var(--edge);
+  background: #0b131c;
+  overflow-y: auto;
+}
+.settings-frame nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 12px;
+  margin-bottom: 6px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: .94rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.settings-frame :is(nav,header) button:hover { background: #ffffff0d; }
+.settings-frame nav button[aria-pressed="true"] { color: var(--lime); background: #bcff3214; }
+.settings-picker { display: none; }
+.settings-content { position: relative; min-width: 0; }
+.settings-content > div {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.settings-content > div > .bg-white\/10 {
+  background: none;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.settings-content :is(input,select) { min-width: 0; }
+.settings-content :is(input,select,textarea) { accent-color: var(--lime); }
+.settings-content :is(input[type="text"],input[type="number"],select) { min-height: 40px; }
+.settings-content button.bg-blue-600 {
+  padding: 10px 18px;
+  background: var(--lime);
+  color: #111b0d;
+  font-weight: 700;
+  border-radius: 6px;
+}
+.settings-content .schedule-rows li { border-bottom: 1px solid var(--edge); padding: 9px 0; }
+.schedule-rows select { width: 58%; }
+.settings-notice {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  background: #223719;
+  padding: 10px;
+  border-radius: 6px;
+  color: var(--lime);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.settings-modal dialog { width: min(470px, 94vw); padding: 22px; }
+.settings-content .exercise-library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap: 14px; }
+@media (max-width: 760px) {
+  .settings-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .settings-frame > header { padding: 6px 12px; }
+  .settings-frame nav { display: none; }
+  .settings-picker {
+    display: block;
+    margin: 12px;
+    padding: 10px;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    background: #0b131c;
+    color: var(--lime);
+    font-weight: 600;
+  }
+  .settings-content > div { padding: 6px 12px 18px; }
+  .settings-content > div > h2, .settings-content > div > :is(div,section) > h2 { display: none; }
+}
