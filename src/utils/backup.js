@@ -13,6 +13,7 @@ export function fullBackup(kickoff, countdownDate, assessments) {
     userBodyWeight: localStorage.getItem("userBodyWeight") || "",
     countdownDate, kickoff, conditioning: loadConditioning(),
     conditioningLogs: loadConditioningLogs(), assessments,
+    couchTo5k: load("couchTo5k", "[]"),
   };
 }
 

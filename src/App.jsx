@@ -22,6 +22,8 @@ import { loadConditioning, loadConditioningLogs } from "./utils/conditioning";
 import AssessmentForm from "./components/AssessmentForm";
 import FitnessAssessments from "./components/FitnessAssessments";
 import TrainingSchedule from "./components/TrainingSchedule";
+import CouchTo5k from "./components/CouchTo5k";
+import { loadRunProgress } from "./utils/couchTo5k";
 import { availableAssessments, loadAssessments, localDateString } from "./utils/assessments";
 import WeeklyScheduleBuilder from "./components/WeeklyScheduleBuilder";
 
@@ -70,6 +72,13 @@ function App() {
   function saveConditioning(settings) {
     localStorage.setItem("conditioning", JSON.stringify(settings));
     setConditioning(settings);
+  }
+
+  const [runProgress, setRunProgress] = useState(loadRunProgress);
+
+  function saveRunProgress(progress) {
+    localStorage.setItem("couchTo5k", JSON.stringify(progress));
+    setRunProgress(progress);
   }
 
   const [assessments, setAssessments] = useState(loadAssessments);
@@ -233,6 +242,7 @@ return (
             saveCountdownDate={saveCountdownDate}
             assessments={assessments}
             saveAssessments={saveAssessments}
+            saveRunProgress={saveRunProgress}
           />
         )}
 
@@ -245,6 +255,8 @@ return (
         <div className="session-grid">
           
           <div className="flex min-w-0 flex-col gap-4">
+            <CouchTo5k key={viewedKey} date={viewedDate} weekday={viewedDayName}
+              progress={runProgress} onSave={saveRunProgress} />
             {assessments.day === viewedDayName && availableAssessments(assessments.exercises).length > 0 && (
               <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/10 p-3 text-white">
                 <p className="text-sm">Fitness Assessment day</p>

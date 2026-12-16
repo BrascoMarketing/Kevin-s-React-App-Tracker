@@ -1,17 +1,5 @@
 import "./TrainingSchedule.css";
-
-const couchTo5k = "Couch to 5K";
-const couchTo5kWithCore = `${couchTo5k} + Core Circuit`;
-
-const weeklySchedule = [
-  ["Sunday", couchTo5k, "Recovery / Mobility"],
-  ["Monday", "Push", "HIIT"],
-  ["Tuesday", "Pull", couchTo5kWithCore],
-  ["Wednesday", "Legs", "—"],
-  ["Thursday", "Core", couchTo5k],
-  ["Friday", "Push Two", "HIIT"],
-  ["Saturday", "Pull", "Core Circuit"],
-];
+import { couchTo5k, couchTo5kWithCore, runDays, trainingSchedule } from "../data/trainingSchedule";
 
 const coreCircuit = [
   ["Sit-ups", "15–20 reps"],
@@ -47,7 +35,7 @@ export default function TrainingSchedule({ viewedDayName }) {
           </tr>
         </thead>
         <tbody>
-          {weeklySchedule.map(([day, workout, activity]) => {
+          {trainingSchedule.map(([day, workout, activity]) => {
             const isViewedDay = day === viewedDayName;
             return (
               <tr
@@ -76,8 +64,8 @@ export default function TrainingSchedule({ viewedDayName }) {
       <div className="space-y-2 border-t border-white/20 pt-4">
         <h3 className="font-semibold">Running frequency and recovery spacing</h3>
         <ul className="grid grid-cols-7 gap-1 text-center text-xs">
-          {weeklySchedule.map(([day, workout, activity]) => {
-            const isRunDay = workout === couchTo5k || activity.startsWith(couchTo5k);
+          {trainingSchedule.map(([day]) => {
+            const isRunDay = runDays.includes(day);
 
             return (
               <li key={day}>

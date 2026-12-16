@@ -5,8 +5,9 @@ import { XCircleIcon } from '@heroicons/react/24/outline';
 import { validConditioning, validConditioningLogs, weekdays } from "../utils/conditioning";
 import { validAssessments } from "../utils/assessments";
 import { parseCountdownDate } from "../utils/countdown";
+import { validRunProgress } from "../utils/couchTo5k";
 
-export default function UserProfileModal({ kickoff, saveKickoff, years, backup, markBackup, onClose, setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments }) {
+export default function UserProfileModal({ kickoff, saveKickoff, years, backup, markBackup, onClose, setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments, saveRunProgress }) {
    const [inputWeight, setInputWeight] = useState(() => {
     return localStorage.getItem("userBodyWeight") || "";
   });  
@@ -38,6 +39,7 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
     event.target.value = "";
     try {
       const saved = JSON.parse(await file.text());
+      if (!Object.hasOwn(saved, "couchTo5k")) saved.couchTo5k = [];
       if (JSON.stringify(saved) !== JSON.stringify(snapshot())) {
         setMessage("This file differs from the current full backup. No data was restored.");
         return;
@@ -65,6 +67,8 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
           throw new Error("Invalid kickoff date");
         }
         const hasSettings = Object.hasOwn(importedData, "conditioning");
+        const hasRuns = Object.hasOwn(importedData, "couchTo5k");
+        if (hasRuns && !validRunProgress(importedData.couchTo5k)) throw new Error("Invalid Couch to 5K progress");
         const hasAssessments = Object.hasOwn(importedData, "assessments");
         if (hasAssessments && !validAssessments(importedData.assessments)) throw new Error("Invalid assessment data");
         const hasLogs = Object.hasOwn(importedData, "conditioningLogs");
@@ -87,6 +91,7 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
         if (hasLogs) localStorage.setItem("conditioningLogs", JSON.stringify(importedData.conditioningLogs));
 
         if (hasAssessments) saveAssessments(importedData.assessments);
+        if (hasRuns) saveRunProgress(importedData.couchTo5k);
 
         setNotification("Backup restored successfully! Please refresh to see changes.");
         setTimeout(() => setNotification(""), 3000);
