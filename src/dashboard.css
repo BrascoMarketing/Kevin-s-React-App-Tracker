@@ -266,6 +266,7 @@ body:has(.ambient[open]) :is(.dashboard, .exercise-tip) { opacity: 0; }
 .ambient-tools button { width: 44px; height: 44px; padding: 11px; border-radius: 50%; }
 .ambient-tools button:hover, .ambient-tools button:focus-visible { background: #a9eaff22; }
 .ambient-tools [aria-pressed="true"] { color: var(--lime); }
+.ambient-tools [aria-busy="true"] { color: var(--ice); cursor: progress; }
 .ambient time, .ambient p {
   position: absolute;
   bottom: max(24px, env(safe-area-inset-bottom));
@@ -275,7 +276,7 @@ body:has(.ambient[open]) :is(.dashboard, .exercise-tip) { opacity: 0; }
   pointer-events: none;
 }
 .ambient time { font: 700 clamp(1.6rem, 3vw, 3rem)/1 var(--display); font-variant-numeric: tabular-nums; opacity: .75; white-space: nowrap; }
-.ambient p { bottom: 100px; background: #07111be6; padding: 12px; border-radius: 8px; }
+.ambient p { bottom: 100px; width: max-content; max-width: 90%; background: #07111be6; padding: 12px; border-radius: 8px; }
 @media (hover: hover) {
   .ambient.idle { cursor: none; }
   .ambient.idle .ambient-tools { opacity: 0; pointer-events: none; }

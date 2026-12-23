@@ -1,4 +1,3 @@
-import Contours from "./components/Contours";
 import AmbientMode from "./components/AmbientMode";
 import { useState, useEffect, useRef } from "react";
 import SettingsModal from "./components/SettingsModal";
@@ -224,7 +223,6 @@ return (
             {notification}
           </div>
         )}    
-    <Contours ambient={ambient} />
     <AmbientMode dialog={ambient} />
     <div className="dashboard">
         <TrainingHeader date={viewedDate} onSelectDate={setViewedDate} schedule={weeklySchedule} logs={exerciseLogs}

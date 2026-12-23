@@ -23,6 +23,12 @@ Log exercises, track progress by day, and build your exercise library — all st
 
 ## Components
 
+### Ambient Mode
+
+Select the mountain icon in the header to watch the valley change with the time of day. The sun, moon phase and moonlight follow the device clock, even when the clock display is off. The clouds and stars are decorative. Reduced motion keeps the scene still and refreshes its lighting each minute.
+
+The tracker runs [SunCalc](https://github.com/mourner/suncalc) locally using a reference point from the [IANA time zone database](https://data.iana.org/time-zones/tzdb/zone.tab). Select the map pin for more accurate local timing. The tracker requests a single browser location, rounds the coordinates to a tenth of a degree and keeps them in memory until you turn the pin off or exit Ambient Mode. If the lookup fails, the time zone still works.
+
 ### CalendarPanel
 
 Displays status of past workouts with the ability to load that day's stats into the main view

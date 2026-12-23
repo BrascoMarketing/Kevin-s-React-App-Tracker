@@ -1,3 +1,5 @@
+import { createSky, mix, palette, rgb } from "./sky.js";
+
 // World coordinates: x across the valley, z upstream along the flight path.
 const { sin, cos, exp, abs, max, min } = Math;
 const spacing = 0.65;
@@ -29,7 +31,7 @@ function travelTime(z) {
   return 1.25 * z + 15 * sin(phase) + 2.5 * sin(2 * phase);
 }
 
-function crossSection(index) {
+function crossSection(index, ambient) {
   const z = index * spacing;
   const center = river(z);
   const lake = bell(3.5 * sin((z - 41) * 0.025));
@@ -38,6 +40,7 @@ function crossSection(index) {
   const right = center + radius * (1 + 0.13 * cos(z * 0.47));
   const heights = new Path2D();
   const slopes = new Path2D();
+  const facing = ambient && [new Path2D(), new Path2D()];
   const elevation = level(z);
   const lip = elevation - level(z - spacing) > 1;
 
@@ -53,10 +56,10 @@ function crossSection(index) {
     slopes.moveTo(bank, lip ? drop + 1 : 0);
     slopes.lineTo(bank, 0);
     let edge = bank;
+    let previousHeight = 0;
     for (let i = 1; i <= 106; i++) {
       const inland = 4.7 * Math.sinh(i / 21);
       const x = bank + side * inland;
-      edge = x;
       const fold = sin(x * 0.35 + z * 0.13) + 0.45 * cos(x * 0.81 - z * 0.33);
       const hills = 3.6 + 1.5 * sin(x * 0.22 + z * 0.09) + 1.4 * cos(x * 0.11 - z * 0.18) + fold;
       const ridge = abs(x) - peakX + 2.2 * fold;
@@ -66,16 +69,27 @@ function crossSection(index) {
       const height = (1 - exp(-inland / 4)) * (max(0.3, hills) + foothills ** 2 * mountain);
       heights.lineTo(x, -height);
       slopes.lineTo(x, -height);
+      if (facing) {
+        // Rising edges face the light from the left. Falling edges face right.
+        const slope = (height - previousHeight) / (x - edge);
+        if (abs(slope) > 0.14) {
+          const face = facing[slope > 0 ? 0 : 1];
+          face.moveTo(edge, -previousHeight);
+          face.lineTo(x, -height);
+        }
+        previousHeight = height;
+      }
+      edge = x;
     }
     slopes.lineTo(edge, lip ? drop + 1 : 0);
   }
 
-  return { heights, slopes, left, right, elevation, time: travelTime(z), lip, lake };
+  return { heights, slopes, facing, left, right, elevation, time: travelTime(z), lip, lake };
 }
 
 // Coordinates stay in the near row's projection so the current follows both
 // banks exactly, even through a turn or a change of elevation.
-function drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds) {
+function drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds, lighting) {
   const shrink = depth / (depth + spacing);
   const left = eyeX + (back.left - eyeX) * shrink;
   const right = eyeX + (back.right - eyeX) * shrink;
@@ -83,13 +97,16 @@ function drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds)
   const fall = back.lip;
   const width = row.right - row.left;
   const pixel = 1 / scale;
+  const center = (row.left + width / 2 - eyeX) * scale;
+  const glint = lighting ? lighting.glare * bell((center - lighting.offset)
+    / (lighting.spread + width * scale * 0.36)) : 0;
   ctx.beginPath();
   ctx.moveTo(row.left, 0);
   ctx.lineTo(left, y);
   ctx.lineTo(right, y);
   ctx.lineTo(row.right, 0);
   ctx.globalAlpha = light * (fall ? 0.8 : 0.56);
-  ctx.fillStyle = fall ? "#176582" : "#07344d";
+  ctx.fillStyle = fall ? lighting?.fall ?? "#176582" : lighting?.water ?? "#07344d";
   ctx.fill();
   ctx.beginPath();
   ctx.moveTo(row.left, 0);
@@ -97,7 +114,7 @@ function drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds)
   ctx.moveTo(row.right, 0);
   ctx.lineTo(right, y);
   ctx.globalAlpha = light * 0.72;
-  ctx.strokeStyle = "#79e4f6";
+  ctx.strokeStyle = lighting?.bank ?? "#79e4f6";
   ctx.lineWidth = pixel;
   ctx.stroke();
   if (depth > 100) return;
@@ -138,8 +155,8 @@ function drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds)
       ctx.lineTo(mid + ripple, y * a);
     }
   }
-  ctx.strokeStyle = fall ? "#c2faff" : "#51d5ef";
-  ctx.globalAlpha = light * (fall ? 0.9 : 0.55);
+  ctx.strokeStyle = fall ? lighting?.foam ?? "#c2faff" : lighting?.ripples[Math.round(glint * 32)] ?? "#51d5ef";
+  ctx.globalAlpha = light * (fall ? 0.9 : 0.55 + 0.42 * glint);
   ctx.lineWidth = pixel * (fall ? 1.5 : 1);
   ctx.stroke();
 
@@ -158,9 +175,42 @@ function drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds)
   }
 }
 
+function terrainLighting(ctx, light, colors, opacity, width) {
+  const near = mix([9, 22, 33], colors.near, opacity);
+  const distant = mix([16, 36, 48], colors.far, opacity);
+  const reflection = (light.sun.x - 0.5) * light.sunlight + (light.moon.x - 0.5) * light.moonlight;
+  const intensity = light.sunlight + light.moonlight;
+  const current = mix([81, 213, 239], colors.contour, opacity);
+  // The row transform puts the river at y = 0. Keep the banks in shadow
+  // while high ridges pick up skylight, strongest when the sun is low.
+  const peak = opacity * (0.09 * light.sunlight + 0.1 * light.warmth + 0.06 * light.moonlight);
+  const slopes = haze.map((_, depth) => {
+    const base = mix(near, distant, min(1, depth / 150));
+    if (peak < 0.005) return rgb(base);
+    const gradient = ctx.createLinearGradient(0, 0, 0, -18);
+    gradient.addColorStop(0, rgb(base));
+    gradient.addColorStop(1, rgb(mix(base, colors.highlight, peak)));
+    return gradient;
+  });
+  return {
+    haze: slopes,
+    contour: rgb(mix([124, 201, 207], colors.contour, opacity)),
+    sunward: rgb(colors.highlight),
+    water: rgb(mix([7, 52, 77], colors.water, opacity)),
+    bank: rgb(mix([121, 228, 246], colors.contour, opacity)),
+    fall: rgb(mix([23, 101, 130], mix(colors.water, colors.contour, 0.25), opacity)),
+    foam: rgb(mix([194, 250, 255], colors.highlight, opacity * 0.8)),
+    ripples: Array.from({ length: 33 }, (_, i) => rgb(mix(current, colors.highlight, i / 32))),
+    offset: width * reflection / max(0.001, intensity),
+    spread: width * 0.08,
+    glare: opacity * min(1, intensity),
+  };
+}
+
 export function createLandscape(ctx) {
   const rows = new Map();
-  let width, height, focal, horizon, ratio, sky, dawn, mist;
+  let width, height, focal, horizon, ratio, sky, mist, drawSky;
+  let previousLight, colors, lighting, previousOpacity;
   function resize(w, h, dpr = 1) {
     width = max(1, w);
     height = max(1, h);
@@ -174,19 +224,11 @@ export function createLandscape(ctx) {
     sky.addColorStop(horizon / height, "#1e3e4b");
     sky.addColorStop(0.35, "#0b1b27");
     sky.addColorStop(1, "#060f18");
-    dawn = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    dawn.addColorStop(0, "#ffe7b0");
-    dawn.addColorStop(0.09, "#f8bb85bc");
-    dawn.addColorStop(0.34, "#dc897554");
-    dawn.addColorStop(0.72, "#637ac426");
-    dawn.addColorStop(1, "#637ac400");
-    mist = ctx.createLinearGradient(0, -1, 0, 1);
-    mist.addColorStop(0, "#7ac8df00");
-    mist.addColorStop(0.52, "#7ac8df45");
-    mist.addColorStop(1, "#7ac8df00");
+    drawSky = createSky(ctx);
+    previousLight = null;
   }
 
-  function draw(distance, pan = 0, tilt = 0, seconds = 0, ambient = 0) {
+  function draw(distance, pan = 0, tilt = 0, seconds = 0, ambient = 0, daylight = null) {
     const nearRow = Math.floor(distance / spacing) + 1;
     const farRow = Math.ceil((distance + far) / spacing);
     for (const index of rows.keys()) {
@@ -194,18 +236,30 @@ export function createLandscape(ctx) {
     }
     const eyeX = cameraX(distance) + pan * 0.9;
     const eyeY = flightLevel(distance) + 11 + 0.8 * sin(distance * 0.058);
-    const skyline = horizon + tilt * 14 + ambient * (height * 0.29 - horizon);
+    const skyline = horizon + tilt * 14 + ambient * (height * 0.36 - horizon);
     const rise = skyline - horizon;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, rise * ratio);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, -rise, width, height);
-    const sunX = width * (0.53 + 0.09 * sin(seconds / 84)) - eyeX * focal / far;
-    if (ambient > 0.001) {
-      ctx.setTransform(width * 0.5 * ratio, 0, 0, height * 0.36 * ratio, sunX * ratio, (skyline - focal * 0.03) * ratio);
-      ctx.globalAlpha = ambient * (0.84 + 0.06 * sin(seconds / 19));
-      ctx.fillStyle = dawn;
-      ctx.fillRect(-1, -1, 2, 2);
+    if (!daylight || ambient < 1) {
+      ctx.setTransform(ratio, 0, 0, ratio, 0, rise * ratio);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, -rise, width, height);
     }
+    if (daylight) {
+      if (daylight !== previousLight) {
+        colors = palette(daylight);
+        mist = ctx.createLinearGradient(0, -1, 0, 1);
+        mist.addColorStop(0, "transparent");
+        mist.addColorStop(0.52, rgb(colors.horizon));
+        mist.addColorStop(1, "transparent");
+      }
+      if (daylight !== previousLight || ambient !== previousOpacity) {
+        lighting = terrainLighting(ctx, daylight, colors, ambient, width);
+      }
+      drawSky(width, height, ratio, skyline, seconds, ambient, daylight, colors);
+    } else {
+      lighting = null;
+    }
+    previousLight = daylight;
+    previousOpacity = ambient;
 
     // Project fixed world slices from back to front. Each nearer slope masks
     // contours behind it, including any water upstream of the bend.
@@ -213,13 +267,13 @@ export function createLandscape(ctx) {
       const depth = i * spacing - distance;
       if (depth < 0.5) break;
       // Draw haze between the distant peaks and the foreground silhouettes.
-      if (ambient > 0.001 && depth <= 81 && depth + spacing > 81) {
+      if (lighting && depth <= 81 && depth + spacing > 81) {
         ctx.setTransform(width * ratio, 0, 0, height * ratio * 0.19, 0, skyline * ratio);
-        ctx.globalAlpha = ambient * (0.65 + 0.13 * sin(seconds / 14));
+        ctx.globalAlpha = ambient * (0.26 + 0.04 * sin(seconds / 14));
         ctx.fillStyle = mist;
         ctx.fillRect(0, -1, 1, 2);
       }
-      if (!rows.has(i)) rows.set(i, crossSection(i));
+      if (!rows.has(i) || (lighting && !rows.get(i).facing)) rows.set(i, crossSection(i, !!lighting));
       const row = rows.get(i);
       const scale = focal / depth;
       const x = width / 2 - eyeX * scale;
@@ -229,7 +283,7 @@ export function createLandscape(ctx) {
       const fog = max(0, min(1, (far - depth) / 55));
       const light = fog / (1 + depth * 0.018);
       ctx.setTransform(pixels, 0, 0, pixels, x * ratio, y * ratio);
-      ctx.fillStyle = haze[Math.min(far, Math.round(depth))];
+      ctx.fillStyle = (lighting?.haze ?? haze)[min(far, Math.round(depth))];
       ctx.globalAlpha = fog;
       ctx.fill(row.slopes);
       if (row.lip) {
@@ -244,13 +298,18 @@ export function createLandscape(ctx) {
         ctx.restore();
       }
       ctx.globalAlpha = light * (i % 5 === 0 ? 0.68 : 0.34);
-      ctx.strokeStyle = "#7cc9cf";
+      ctx.strokeStyle = lighting?.contour ?? "#7cc9cf";
       ctx.lineWidth = (i % 5 === 0 ? 1.25 : 0.9) / scale;
       ctx.stroke(row.heights);
+      if (lighting && abs(daylight.direction) > 0.01) {
+        ctx.globalAlpha = light * ambient * abs(daylight.direction) * 0.76;
+        ctx.strokeStyle = lighting.sunward;
+        ctx.stroke(row.facing[daylight.direction < 0 ? 0 : 1]);
+      }
 
       const back = rows.get(i + 1);
       if (back && skyline + (eyeY - back.elevation) * focal / (depth + spacing) <= height + 2) {
-        drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds);
+        drawWater(ctx, row, back, depth, eyeX, altitude, scale, light, seconds, lighting);
       }
     }
     ctx.globalAlpha = 1;
