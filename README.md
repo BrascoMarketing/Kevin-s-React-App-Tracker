@@ -47,7 +47,7 @@ Calculates and displays a progress chart (Donut) based on the total number of ex
 
 ### DayView
 
-Main view of the app displaying the exercises of the day and their completion status
+After you finish your scheduled exercises, use **Add bonus exercise** for each extra exercise. Each has its own sets and notes. Choose **Add sets** on a completed exercise to reopen it, then **Mark as Done** to save everything in the same history entry. **Remove** takes a bonus out of that day's workout only.
 
 ### ExerciseEditModal
 

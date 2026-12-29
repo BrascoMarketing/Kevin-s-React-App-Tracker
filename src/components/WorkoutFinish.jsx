@@ -55,7 +55,7 @@ export default function WorkoutFinish({ date, weekday, category, strengthLogs, h
       <h2 className="text-xl font-bold">Finish Workout</h2>
       {!session && (
         <>
-          {!ready && <p className="text-sm text-gray-300">Mark your scheduled exercises and any selected bonus exercise done to continue.</p>}
+          {!ready && <p className="text-sm text-gray-300">Mark all scheduled and bonus exercises as done to continue.</p>}
           {ready && (
             <button className="rounded bg-green-700 px-3 py-2 hover:bg-green-600" onClick={begin}>
               {hiit || settings.burpeeEnabled ? "Continue to conditioning" : "Complete workout"}

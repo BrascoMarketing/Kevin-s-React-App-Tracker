@@ -1,12 +1,12 @@
 import { trendStyle, chartAnimation, crosshair, tracking, floatingTip } from "../utils/chartStyle";
 import { exerciseTooltip, showExerciseTooltip } from "../utils/exerciseTooltip";
 import { loadExerciseLogs } from "../utils/storage";
+import { completeExercise, dayWorkout, removeBonusExercise } from "../utils/dayWorkout";
 import { formatDuration } from "../utils/conditioning";
 import { describeWorkoutSet, getWorkoutVolume, hasVolumeSets, isTimedSet } from "../utils/workoutSets";
 import { getCategoryColor } from "../utils/categoryColors";
-import { useState } from "react";
-import { v4 as uuidv4 } from "uuid";
-import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CalendarDaysIcon, PlusIcon, TrashIcon, ArrowUturnLeftIcon, CheckBadgeIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
+import { useRef, useState } from "react";
+import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CalendarDaysIcon, PlusIcon, TrashIcon, CheckBadgeIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js';
 
@@ -104,12 +104,6 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
   );
 }
 
-// Generate unique key for each exercise on a specific day
-function getExerciseDayKey(exerciseId, date) {
-  const midnightTimestamp = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  return `${exerciseId}-${midnightTimestamp}`;
-}
-
 // Safely get the category assigned for a given date
 function getCategoryForDate(date) {
   const dayName = date.toLocaleDateString("en-US", { weekday: "long" });
@@ -165,45 +159,78 @@ function ExerciseHistory({ id, logs }) {
 
 export default function DayView({ exercises, exerciseCategories, categoryOrder, viewedDate, isPast, setViewedDate, setExerciseLogs, renderFinish }) {
   const [drafts, setDrafts] = useState({});
-  const [bonusSelection, setBonusSelection] = useState({});
+  const [bonusSelections, setBonusSelections] = useState({});
+  const revealExercise = useRef(null);
   const [openHistoryKey, setOpenHistoryKey] = useState(null);
   const viewedCategory = getCategoryForDate(viewedDate);
   const category = exerciseCategories.find(({ name }) => name === viewedCategory);
   const lineColor = category?.color ? getCategoryColor(viewedCategory, category.color) : "#36e1f5";
-  const exerciseIdsForToday = categoryOrder[viewedCategory] || [];
-  const exercisesForToday = exerciseIdsForToday.map((id) => exercises[id]).filter(Boolean);
   const savedLogs = loadExerciseLogs();
   const viewedDay = viewedDate.toDateString();
+  const dayStart = new Date(viewedDate).setHours(0, 0, 0, 0);
   const dayLogs = savedLogs.filter((log) => new Date(log.date).toDateString() === viewedDay);
-  const recordedBonus = dayLogs.find((log) => log.bonus);
-  const loggedExercises = new Map(dayLogs.map(log => [log.exerciseId, log]));
+  const { cards, options, otherLogs } = dayWorkout({
+    exercises,
+    scheduledIds: categoryOrder[viewedCategory] || [],
+    selectedIds: bonusSelections[viewedDay],
+    dayLogs,
+  });
+  const bonusIds = cards.filter(card => card.bonus).map(card => card.exercise.id);
+  const primaryReady = cards.every(card => card.bonus || exerciseState(card)?.completed);
+  const ready = cards.every(card => exerciseState(card)?.completed);
 
-  function exerciseState(id) {
-    return drafts[getExerciseDayKey(id, viewedDate)] ?? loggedExercises.get(id);
+  function exerciseKey(id) {
+    return `${id}-${dayStart}`;
+  }
+
+  function exerciseState({ exercise, log }) {
+    return drafts[exerciseKey(exercise.id)] ?? log;
   }
 
   function updateDraft(key, values) {
     setDrafts(previous => ({ ...previous, [key]: values }));
   }
 
-  const scheduledExerciseIds = new Set(
-    viewedCategory === "Rest" ? [] : exercisesForToday.map((exercise) => exercise.id)
-  );
-  const primaryReady = exercisesForToday.every((exercise) => exerciseState(exercise.id)?.completed);
-  const bonusOptions = Object.values(exercises).filter((exercise) =>
-    !scheduledExerciseIds.has(exercise.id) && !dayLogs.some((log) => log.exerciseId === exercise.id && !log.bonus)
-  );
-  const bonusId = recordedBonus?.exerciseId ?? bonusSelection[viewedDay] ?? "";
-  const bonus = primaryReady ? bonusOptions.find((exercise) => exercise.id === bonusId) : null;
-  const workoutExercises = bonus ? [...exercisesForToday, bonus] : exercisesForToday;
-  const otherLogs = dayLogs.filter(log =>
-    !scheduledExerciseIds.has(log.exerciseId) && (viewedCategory === "Rest" || log.exerciseId !== bonus?.id)
-  );
-  const otherWorkoutLogs = otherLogs.length > 0 && (
+  function clearDraft(key) {
+    setDrafts(previous => {
+      const remaining = { ...previous };
+      delete remaining[key];
+      return remaining;
+    });
+  }
+
+  function saveLogs(logs) {
+    localStorage.setItem("exerciseLogs", JSON.stringify(logs));
+    setExerciseLogs(logs);
+    window.dispatchEvent(new Event("exerciseLogsUpdated"));
+  }
+
+  function addBonus(id) {
+    revealExercise.current = id;
+    setBonusSelections(previous => ({ ...previous, [viewedDay]: [...bonusIds, id] }));
+  }
+
+  function removeBonus(card) {
+    const { exercise, log } = card;
+    const draft = exerciseState(card);
+    if ((log || draft?.sets.length || draft?.note?.trim()) &&
+      !window.confirm(`Remove ${exercise.name} and its sets and notes from ${viewedDay}?`)) return;
+
+    if (log) saveLogs(removeBonusExercise(loadExerciseLogs(), card));
+    const key = exerciseKey(exercise.id);
+    clearDraft(key);
+    if (openHistoryKey === key) setOpenHistoryKey(null);
+    setBonusSelections(previous => ({
+      ...previous, [viewedDay]: bonusIds.filter(id => id !== exercise.id),
+    }));
+  }
+
+  const extraLogs = viewedCategory === "Rest" ? dayLogs : otherLogs;
+  const otherWorkoutLogs = extraLogs.length > 0 && (
     <section className="mt-4 text-white">
       <h3 className="font-semibold mb-2">Other logged exercises</h3>
-      {otherLogs.map((log) => (
-        <div key={log.exerciseId} className="mb-2">
+      {extraLogs.map((log) => (
+        <div key={log.id ?? log.exerciseId} className="mb-2">
           <strong>{log.name}</strong>
           {log.note && <p className="whitespace-pre-wrap break-words">{log.note}</p>}
           {log.sets.map((set, index) => (
@@ -227,23 +254,15 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
     setIsShowSets(!isShowSets);
   };
 
-  const bonusPicker = primaryReady && (
-    <div className="mb-3 text-sm text-white">
-      {recordedBonus ? (
-        <p>Bonus exercise: {recordedBonus.name}</p>
-      ) : bonusOptions.length > 0 && (
-        <label className="block">
-          Bonus exercise (optional)
-          <select className="mt-1 block w-full rounded bg-gray-800 p-2" value={bonus?.id ?? ""}
-            onChange={(event) => setBonusSelection({ ...bonusSelection, [viewedDay]: event.target.value })}>
-            <option value="">No bonus exercise</option>
-            {bonusOptions.map((exercise) => <option key={exercise.id} value={exercise.id}>{exercise.name}</option>)}
-          </select>
-        </label>
-      )}
-    </div>
+  const bonusPicker = primaryReady && options.length > 0 && (
+    <label className="bonus-picker">
+      <span><PlusIcon className="h-4 w-4" /> Add bonus exercise</span>
+      <select value="" onChange={event => addBonus(event.target.value)}>
+        <option value="" disabled>Choose an exercise</option>
+        {options.map(ex => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
+      </select>
+    </label>
   );
-  const bonusReady = !bonus || exerciseState(bonus.id)?.completed;
 
   const workout = viewedCategory === "Rest" ? (
     <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg text-white flex-1">
@@ -275,32 +294,45 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
       </div>
 
       {bonusPicker}
-      {workoutExercises.length === 0 ? (
+      {cards.length === 0 ? (
         <p>No exercises assigned for today.</p>
       ) : (
         <div className={`${!isToggled ? 'exercises-wrapper active' : 'exercises-wrapper'} ${!isShowSets ? 'showsetsNo' : 'showsetsYes'}`}>
           <div className="scroll-window">
-            {workoutExercises.map((ex) => {
-              const stateKey = getExerciseDayKey(ex.id, viewedDate);
-              const currentState = exerciseState(ex.id) || { sets: [], completed: false };
+            {cards.map(card => {
+              const { exercise: ex, bonus } = card;
+              const stateKey = exerciseKey(ex.id);
+              const currentState = exerciseState(card) || { sets: [], completed: false };
               const exerciseLogs = savedLogs
                 .filter((log) => log.exerciseId === ex.id)
                 .sort((a, b) => b.date - a.date);
-              const lastLog = exerciseLogs[0];
+              const lastLog = exerciseLogs.find(log => new Date(log.date).getTime() < dayStart);
               const count = currentState.sets.length;
               const target = ex.targetSets || 3;
               const historyId = `exercise-history-${stateKey}`;
               const historyOpen = openHistoryKey === stateKey;
+              const removeButton = bonus && (
+                <button type="button" className="remove-bonus" onClick={() => removeBonus(card)}
+                  aria-label={`Remove bonus exercise ${ex.name}`} title={`Remove ${ex.name} from this workout`}>
+                  <TrashIcon className="h-4 w-4" /> Remove
+                </button>
+              );
 
               return (
                 <div
-                  key={ex.id}
+                  key={stateKey}
+                  ref={node => {
+                    if (node && revealExercise.current === ex.id) {
+                      node.scrollIntoView({ block: "nearest" });
+                      revealExercise.current = null;
+                    }
+                  }}
                   className={`text-white indi-exercise border border-gray-700 rounded p-2 mb-4 bg-gray-900 ${
                     currentState.completed ? 'completed-exercise' : count ? 'in-progress' : ''
                   }`}
                 >
                   <div className="exercise-info">
-                    <span>{currentState.completed ? "Done" : count >= target ? "Target reached" : count ? "In progress" : "Scheduled"}</span>
+                    <span>{currentState.completed ? "Done" : count >= target ? "Target reached" : count ? "In progress" : bonus ? "Added" : "Scheduled"}</span>
                     <span>{count} of {target} sets</span>
                     <progress value={Math.min(count, target)} max={target} aria-label="Exercise sets" />
                   </div>
@@ -313,6 +345,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       onClick={() => setOpenHistoryKey(historyOpen ? null : stateKey)}
                     >
                       {ex.name}
+                      {bonus && <span className="bonus-label">Bonus</span>}
                       <span className="text-xs font-normal text-gray-300">
                         {historyOpen ? "Hide history" : "View history"}
                       </span>
@@ -361,7 +394,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                         {(!currentState.completed || isShowSets) && <button aria-label={`Delete set ${i + 1}`}
                           onClick={() => {
                             const updatedSets = currentState.sets.filter((_, index) => index !== i);
-                            updateDraft(stateKey, { ...currentState, sets: updatedSets });
+                            updateDraft(stateKey, { ...currentState, sets: updatedSets, completed: false });
                           }}
                           className="text-red-400 hover:underline"
                         >
@@ -394,58 +427,35 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                   )}
 
                   {!currentState.completed ? (
-                    <button
-                      onClick={() => {
-                        const newCompleted = !currentState.completed;
-                        const note = currentState.note?.trim() || "";
-                        if (newCompleted) {
-                          const updatedLogs = loadExerciseLogs().filter(
-                            (log) =>
-                              !(log.exerciseId === ex.id && new Date(log.date).toDateString() === viewedDate.toDateString())
-                          );
-                          const logEntry = {
-                            id: uuidv4(),
-                            exerciseId: ex.id,
-                            name: ex.name,
-                            type: viewedCategory,
-                            date: viewedDate.getTime(),
-                            sets: currentState.sets,
-                            ...(note ? { note } : {}),
-                            ...(ex.id === bonus?.id || recordedBonus?.exerciseId === ex.id ? { bonus: true } : {}),
-                            completed: newCompleted,
-                            completedDate: Date.now(),
-                          };
-                          updatedLogs.push(logEntry);
-                          localStorage.setItem("exerciseLogs", JSON.stringify(updatedLogs));
-                          setDrafts(previous => {
-                            const remaining = { ...previous };
-                            delete remaining[stateKey];
-                            return remaining;
-                          });
-                          setExerciseLogs(updatedLogs);
-                          // Dispatch custom event
-                          window.dispatchEvent(new Event('exerciseLogsUpdated'));
-                        }
-                      }}
-                      disabled={ex.timed && !currentState.sets.length}
-                      className="completion bg-green-600 text-white px-2 py-1 rounded disabled:opacity-50"
-                    >
-                      Mark as Done
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {removeButton}
+                      <button
+                        onClick={() => {
+                          saveLogs(completeExercise(loadExerciseLogs(), card, currentState, viewedDate, viewedCategory));
+                          clearDraft(stateKey);
+                        }}
+                        disabled={ex.timed && !currentState.sets.length}
+                        className="completion bg-green-600 text-white px-2 py-1 rounded disabled:opacity-50"
+                      >
+                        Mark as Done
+                      </button>
+                    </div>
                   ) : (
-                    <div className="completed-actions flex items-center space-x-2">
+                    <div className="completed-actions flex flex-wrap items-center gap-2">
                       <p className="flex items-center text-green-400">
-                        <CheckBadgeIcon className="h-4 w-4 mr-1" /> Completed
+                        <CheckBadgeIcon className="h-4 w-4 mr-1" /> <span>Completed</span>
                       </p>
                       <button
                         onClick={() => {
+                          revealExercise.current = ex.id;
                           updateDraft(stateKey, { ...currentState, completed: false });
                         }}
-                        aria-label={`Undo completion of ${ex.name}`}
-                        className="text-yellow-400 hover:underline"
+                        aria-label={`Add sets to ${ex.name}`}
+                        className="add-sets"
                       >
-                        <ArrowUturnLeftIcon className="h-4 w-4" />
+                        <PlusIcon className="h-4 w-4" /> Add sets
                       </button>
+                      {removeButton}
                     </div>
                   )}
                 </div>
@@ -461,7 +471,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
   return (
     <>
       {workout}
-      {renderFinish(viewedCategory === "Rest" || (primaryReady && bonusReady))}
+      {renderFinish(viewedCategory === "Rest" || ready)}
     </>
   );
 }
@@ -501,7 +511,7 @@ function SetLogger({ onAddSet, timed, useBodyweight, userBodyWeight }) {
     setMinutes("");
     setSeconds("");
     setReps("");
-    setWeight("");
+    setWeight(useBodyweight ? userBodyWeight : "");
     setNote("");
   };
 
@@ -517,7 +527,7 @@ function SetLogger({ onAddSet, timed, useBodyweight, userBodyWeight }) {
       ) : (
         <>
           <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Reps" placeholder="Reps" value={reps} onChange={(e) => setReps(e.target.value)} />
-          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" aria-label="Weight" placeholder="Weight (lb)" value={weight} onChange={(e) => setWeight(e.target.value)} />
+          <input className="min-w-0 rounded bg-gray-700 text-white border border-gray-600 p-1" type="number" step="any" aria-label="Weight" placeholder="Weight (lb)" value={weight} onChange={(e) => setWeight(e.target.value)} />
         </>
       )}
       <textarea

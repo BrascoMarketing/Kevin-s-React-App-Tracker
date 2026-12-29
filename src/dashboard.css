@@ -89,6 +89,25 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
 .day-navigation button, .workout-tools button { min-height: 38px; font-size: .86rem; }
 .day-navigation button:nth-child(2) { color: var(--lime); border-bottom: 2px solid; }
 .workout-tools { justify-content: end; gap: 16px; margin-bottom: 5px; }
+.bonus-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+  font-size: .92rem;
+}
+.bonus-picker span, .add-sets, .remove-bonus { display: inline-flex; align-items: center; gap: 5px; }
+.bonus-picker span, .add-sets { color: var(--ice); font-weight: 600; }
+.bonus-picker select {
+  flex: 1 1 210px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #52677d;
+  background: #080f17;
+}
+.exercises-wrapper { container-type: inline-size; }
 .exercises-wrapper.active { max-height: max(600px,75vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #547080 transparent; }
 .exercises-wrapper.active .scroll-window { padding-right: 6px; }
 .indi-exercise {
@@ -105,6 +124,17 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
 .exercise-info progress { width: 17%; height: 9px; accent-color: var(--lime); }
 .indi-exercise > h3 { margin-bottom: 12px; font-size: clamp(1.35rem,2vw,2rem); }
 .indi-exercise h3 button span { font: normal 400 .8rem system-ui; text-transform: none; }
+.indi-exercise h3 .bonus-label {
+  align-self: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #36e1f51a;
+  color: var(--ice);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
 .exercise-history { display: grid; align-items: center; gap: 8px; }
 .exercise-history:has(.last-logged):has(.chart-holder) { grid-template-columns: 1fr 1fr; }
 .exercise-history .chart-holder { position: relative; min-width: 0; height: 106px; }
@@ -154,7 +184,18 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
   .showsetsNo .completed-exercise > div:not(.exercise-info,.completed-actions) { grid-column: 1 / -1; }
   .showsetsNo .completed-exercise .exercise-info :is(progress,span:first-child) { display: none; }
 }
-.completed-actions button { padding: 9px; }
+.completed-actions, .remove-bonus { font-size: .875rem; }
+.add-sets, .remove-bonus { padding: 10px 5px; border-radius: 5px; }
+.add-sets:hover { background: #36e1f512; }
+.remove-bonus { color: #fda4a4; }
+.remove-bonus:hover { background: #ff757512; }
+@container (max-width: 645px) {
+  .showsetsNo .completed-exercise { column-gap: 10px; }
+  .showsetsNo .completed-actions p span { position: absolute; clip-path: inset(50%); }
+}
+@container (max-width: 355px) {
+  .dashboard .completion { padding-inline: 12px; font-size: 1.1rem; }
+}
 .workout-title > div, .indi-exercise h3 button { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .session-summary { margin-top: 18px; justify-content: space-around; container-type: inline-size; }
 .gauge { position: relative; width: 49%; max-width: 245px; flex: none; }
