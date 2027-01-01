@@ -1,6 +1,7 @@
 import { formatDuration } from "../utils/conditioning";
 import { formatBadges } from "../utils/reports";
 import Counter from "./Counter";
+import { TrophyIcon } from "@heroicons/react/24/solid";
 
 export default function MissionComplete({ session, programTitle, onClose }) {
   const { category, day, exercises, sets, volume, holdSeconds, comparison, records, hiit, burpee } = session;
@@ -37,7 +38,8 @@ export default function MissionComplete({ session, programTitle, onClose }) {
         )}
         {records.map(({ name, volume, hold, badges }, i) => (
           <p className="record" key={i}>
-            <b>Personal best / {formatBadges(badges, programTitle)}</b> {name} / {hold ? `${formatDuration(hold)} hold` : `${volume.toLocaleString()} lb volume`}
+            <b><TrophyIcon className="record-trophy" /> Personal best / {formatBadges(badges, programTitle)}</b>
+            {name} / {hold ? `${formatDuration(hold)} hold` : `${volume.toLocaleString()} lb volume`}
           </p>
         ))}
         {hiit && <p>HIIT / {hiit.rounds} of {hiit.plannedRounds} rounds / {formatDuration(hiit.seconds)}</p>}

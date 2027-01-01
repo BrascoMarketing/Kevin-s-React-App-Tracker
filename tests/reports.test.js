@@ -51,6 +51,17 @@ test("personal bests use independent histories and ignore first attempts, ties a
   assert.deepEqual(sessionHighlights(future.date, "Pull", [effort("2027-01-12",130)], all).records, []);
 });
 
+test("only the exercise that improved earns a trophy when two exercises share a name", () => {
+  const prior = effort("2027-01-01", 120);
+  const tied = effort("2027-01-02", 120);
+  const oldHold = { ...prior, exerciseId: "timed", sets: [{ durationSeconds: 35 }] };
+  const newHold = { ...oldHold, date: tied.date, sets: [{ durationSeconds: 40 }] };
+  const { records } = sessionHighlights(tied.date, "Pull", [tied, newHold], [prior, oldHold, tied, newHold]);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].exerciseId, "timed");
+  assert.equal(records[0].hold, 40);
+});
+
 test("a program rename changes badge labels without merging annual and all-time records", () => {
   const [record] = reportRecords(history, period("ytd"), kickoffDefault);
   assert.equal(formatBadges(record.badges, "Spring training"), "2027 / Spring training");

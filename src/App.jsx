@@ -1,5 +1,5 @@
 import AmbientMode from "./components/AmbientMode";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import SettingsModal from "./components/SettingsModal";
 import DayView from "./components/DayView";
 import VolumeChart from "./components/VolumeChart";
@@ -13,12 +13,14 @@ import UserProfileModal from "./components/UserProfileModal";
 import { useReporting } from "./utils/useReporting";
 import TrainingReport, { PeriodPicker } from "./components/TrainingReport";
 import { kickoffDefault, shift } from "./utils/reports";
+import { sessionHighlights } from "./utils/sessionHighlights";
 import { parseCountdownDate } from "./utils/countdown";
 import WorkoutFinish from "./components/WorkoutFinish";
 import { loadConditioning, loadConditioningLogs } from "./utils/conditioning";
 import AssessmentForm from "./components/AssessmentForm";
 import FitnessAssessments from "./components/FitnessAssessments";
 import TrainingSchedule from "./components/TrainingSchedule";
+import { loadWeeklyActivities, trainingWeek } from "./data/trainingSchedule";
 import CouchTo5k from "./components/CouchTo5k";
 import { loadRunProgress } from "./utils/couchTo5k";
 import { availableAssessments, loadAssessments, localDateString } from "./utils/assessments";
@@ -27,6 +29,11 @@ import { availableAssessments, loadAssessments, localDateString } from "./utils/
 function App() {
   const ambient = useRef(null);
   const settingsDialog = useRef(null);
+  const [settingsSection, setSettingsSection] = useState("Weekly Schedule");
+  function editSchedule() {
+    setSettingsSection("Weekly Schedule");
+    settingsDialog.current.showModal();
+  }
   const [profile, setProfile] = useState(loadProfile);
   useEffect(() => {
     document.title = [profile.title, profile.subtitle].filter(Boolean).join(" | ");
@@ -110,18 +117,18 @@ function App() {
     setCountdownDate(date);
   }
 
-  const [weeklySchedule, setWeeklySchedule] = useState(() => {
-  const saved = localStorage.getItem("weeklySchedule");
-  return saved ? JSON.parse(saved) : {
-    Sunday: "Rest",
-    Monday: "Rest",
-    Tuesday: "Rest",
-    Wednesday: "Rest",
-    Thursday: "Rest",
-    Friday: "Rest",
-    Saturday: "Rest",
-  };
-});
+  const [weeklySchedule, setWeeklySchedule] = useState(() => JSON.parse(localStorage.getItem("weeklySchedule")) || {});
+  const [activities, setActivities] = useState(loadWeeklyActivities);
+  const week = trainingWeek(weeklySchedule, activities, conditioning.days);
+
+  useEffect(() => {
+    localStorage.setItem("weeklyActivities", JSON.stringify(activities));
+  }, [activities]);
+
+  function saveSchedule(schedule) {
+    localStorage.setItem("weeklySchedule", JSON.stringify(schedule));
+    setWeeklySchedule(schedule);
+  }
 
   
   const [exerciseLogs, setExerciseLogs] = useState(loadExerciseLogs());
@@ -191,14 +198,17 @@ function App() {
     console.log("Loaded exercises:", exercises);
   }, [exercises]);
 
-  const viewedLogs = exerciseLogs.filter(log =>
+  const viewedLogs = useMemo(() => exerciseLogs.filter(log =>
     new Date(log.date).toDateString() === viewedKey
-  );
+  ), [exerciseLogs, viewedKey]);
 
   const totalLoggedSetsForViewedDay = viewedLogs.reduce((sum, log) => sum + log.sets.length, 0);
 
-  const viewedDayName = viewedDate.toLocaleDateString("en-US", { weekday: "long" });
-  const viewedCategory = weeklySchedule[viewedDayName];
+  const viewedPlan = week[viewedDate.getDay()];
+  const { day: viewedDayName, primary: viewedCategory } = viewedPlan;
+  const highlights = useMemo(() => sessionHighlights(
+    viewedDate, viewedCategory, viewedLogs.filter(log => log.completed), exerciseLogs, kickoff
+  ), [viewedDate, viewedCategory, viewedLogs, exerciseLogs, kickoff]);
 
   const todayExerciseObjects = (categoryOrder[viewedCategory] || [])
   .map((id) => exercises[id])
@@ -233,7 +243,7 @@ return (
         )}    
     <AmbientMode dialog={ambient} />
     <div className="dashboard">
-        <TrainingHeader profile={profile} date={viewedDate} onSelectDate={setViewedDate} schedule={weeklySchedule} logs={exerciseLogs}
+        <TrainingHeader profile={profile} date={viewedDate} today={today} onSelectDate={setViewedDate} week={week} logs={exerciseLogs}
           openSettings={() => settingsDialog.current.showModal()}
           openAmbient={() => ambient.current.showModal()}
           countdownDate={countdownDate} openProfile={() => setIsProfileOpen(true)} />
@@ -248,6 +258,7 @@ return (
             assessments={assessments}
             saveAssessments={saveAssessments}
             saveRunProgress={saveRunProgress}
+            saveSchedule={saveSchedule} saveConditioning={saveConditioning} setActivities={setActivities}
           />
         )}
 
@@ -260,7 +271,7 @@ return (
         <div className="session-grid">
           
           <div className="flex min-w-0 flex-col gap-4">
-            <CouchTo5k key={viewedKey} date={viewedDate} weekday={viewedDayName}
+            <CouchTo5k key={`${viewedKey}-${viewedPlan.run}`} date={viewedDate} weekday={viewedDayName} scheduled={viewedPlan.run}
               progress={runProgress} onSave={saveRunProgress} />
             {assessments.day === viewedDayName && availableAssessments(assessments.exercises).length > 0 && (
               <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/10 p-3 text-white">
@@ -269,7 +280,7 @@ return (
                   onClick={() => setAssessmentEditor({ kind: "record" })}>Log Assessment</button>
               </section>
             )}
-            <DayView exercises={exercises}
+            <DayView exercises={exercises} plan={viewedPlan} records={highlights.records} programTitle={profile.title}
               exerciseCategories={exerciseCategories}
               categoryOrder={categoryOrder} // <- this must exist
               viewedDate={viewedDate}
@@ -277,7 +288,7 @@ return (
               setViewedDate={setViewedDate}
               setExerciseLogs={setExerciseLogs}
               renderFinish={(ready) => (
-                <WorkoutFinish programTitle={profile.title} kickoff={kickoff} history={exerciseLogs} date={viewedDate} weekday={viewedDayName} category={viewedCategory}
+                <WorkoutFinish programTitle={profile.title} highlights={highlights} date={viewedDate} weekday={viewedDayName} category={viewedCategory}
                   strengthLogs={viewedLogs.filter((log) => log.completed)} ready={ready}
                   settings={conditioning} onLogsChange={setConditioningLogs} />
               )} />
@@ -294,7 +305,7 @@ return (
             <section className="panel">
               <PeriodPicker report={report} />
               {viewedCategory !== "Rest" && report.valid && (
-                  <WorkoutTypeVolumeChart logs={report.logs} viewedDate={viewedDate} exerciseCategories={exerciseCategories} />
+                  <WorkoutTypeVolumeChart logs={report.logs} workoutType={viewedCategory} exerciseCategories={exerciseCategories} />
               )}
             </section>
           </aside>
@@ -315,11 +326,12 @@ return (
         </div>
 
         <FitnessAssessments programTitle={profile.title} data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
-        <TrainingSchedule profile={profile} viewedDayName={viewedDayName} />
+        <TrainingSchedule profile={profile} week={week} viewedDayName={viewedDayName} onEdit={editSchedule} />
         <TrainingReport report={report} history={exerciseLogs} conditioning={conditioningLogs} assessments={assessments} />
 
         <SettingsModal
           dialog={settingsDialog}
+          active={settingsSection} setActive={setSettingsSection}
           conditioning={conditioning}
           saveConditioning={saveConditioning}
           exercises={exercises}
@@ -329,7 +341,8 @@ return (
           exerciseCategories={exerciseCategories}
           setExerciseCategories={setExerciseCategories}
           weeklySchedule={weeklySchedule}
-          setWeeklySchedule={setWeeklySchedule}
+          saveSchedule={saveSchedule}
+          week={week} setActivities={setActivities}
         />
     </div>
     </>

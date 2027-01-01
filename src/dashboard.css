@@ -83,7 +83,31 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
 .dashboard .training-week button b { display: block; font-size: clamp(1.1rem,2.2vw,1.75rem); }
 .training-week small { color: var(--muted); font-size: .95rem; }
 .training-week svg { position: absolute; right: 8%; top: 15px; color: var(--lime); }
-.training-week button[aria-current] { background: #baff3015; box-shadow: inset 0 0 0 2px var(--lime); }
+.training-week button[aria-pressed="true"] { background: #baff3015; box-shadow: inset 0 0 0 2px var(--lime); }
+.training-week [aria-current] b { color: var(--ice); }
+.week-markers {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 16px;
+  padding-top: 4px;
+  margin-top: auto;
+}
+.week-markers i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--activity);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--activity) 30%, transparent);
+}
+.today-label {
+  margin-left: auto;
+  color: var(--ice);
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
 .countdown { margin-top: 8px; text-align: right; font-size: .85rem; color: var(--muted); }
 .session-grid, .analytics, .metrics { display: grid; gap: 20px; align-content: start; grid-template-columns: minmax(0,1fr); }
 .metrics:empty { display: none; }
@@ -127,6 +151,31 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
   transition: border-color .25s, background-color .25s;
 }
 .indi-exercise:is(.in-progress,:focus-within) { border-color: var(--lime); background: #121e27; box-shadow: inset 0 0 20px #bcff3206; }
+.scroll-window .indi-exercise { border-left: 3px solid var(--category-color); }
+.completion-check { width: 20px; height: 20px; margin-right: 6px; }
+.record-trophy {
+  width: 18px;
+  height: 18px;
+  display: inline-block;
+  vertical-align: middle;
+  color: #ffd363;
+  filter: drop-shadow(0 0 5px #ffc44055);
+}
+.exercise-record {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: #ffda74;
+  font-weight: 600;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+.exercise-record small { color: #e7cb8e; font-size: .76rem; font-weight: 400; }
+.completed-exercise:has(.exercise-record) {
+  background: linear-gradient(100deg, #ffbf3510, transparent 70%), #0d161f;
+  box-shadow: inset 0 0 18px #ffc4400d, 0 2px 10px #ffc4400a;
+}
 .exercise-info { gap: 8px; margin-bottom: 6px; font-size: .88rem; font-weight: 600; }
 .exercise-info span:first-child { margin-right: auto; color: var(--muted); font-size: .74rem; letter-spacing: .09em; text-transform: uppercase; }
 .in-progress .exercise-info span:first-child, .completed-exercise .exercise-info span:first-child { color: var(--lime); }
@@ -232,7 +281,25 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
 @media (max-width: 999px) {
   .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .training-week svg { top: auto; bottom: 5px; right: 4px; width: 13px; }
+  .today-label { display: none; }
+  .training-week [aria-current] b span {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.6em;
+    min-height: 1.6em;
+    border-radius: 5px;
+    color: #081720;
+    background: var(--ice);
+  }
   .exercises-wrapper.active { max-height: max(540px, 80svh); }
+}
+@media (min-width: 701px) and (max-width: 999px) {
+  .dashboard .training-week button b {
+    display: flex;
+    align-items: center;
+    gap: .3em;
+    min-height: 1.6em;
+  }
 }
 @media (max-width: 700px) {
   .dashboard > * + :not(.fixed) { margin-top: 12px; }
@@ -246,6 +313,15 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
   .training-week button { padding: 7px 2px 16px; text-align: center; }
   .dashboard .training-week button b { font-size: clamp(.9rem, 4.6vw, 1.35rem); }
   .training-week b span { display: block; font: 400 .8rem system-ui; }
+  .training-week b span, .training-week [aria-current] b span {
+    display: grid;
+    place-items: center;
+    width: fit-content;
+    min-height: 1.6em;
+    margin: 3px auto;
+  }
+  .week-markers { gap: 3px; justify-content: center; }
+  .week-markers i { width: 6px; height: 6px; }
   .training-week small { display: block; font-size: .69rem; line-height: 1.2; }
   .training-week svg { right: calc(50% - 6px); bottom: 2px; }
   .metrics, .exercise-history:has(.last-logged):has(.chart-holder) { grid-template-columns: minmax(0,1fr); }
@@ -260,6 +336,18 @@ body { background: radial-gradient(ellipse at 30% 0, #16233066, transparent 65vh
   .indi-exercise input { padding-inline: 8px; font-size: 1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .just-completed { animation: check-pop .55s ease-out; }
+  .just-completed :is(circle,path) {
+    stroke-dasharray: 1;
+    animation: draw-check .28s ease-out both;
+  }
+  .just-completed path { animation-delay: .2s; }
+  @keyframes draw-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes check-pop {
+    from { transform: scale(.65); }
+    65% { transform: scale(1.2); filter: drop-shadow(0 0 5px #bcff3280); }
+    to { transform: scale(1); }
+  }
   .sets-done li { animation: confirm-set .65s ease-out; }
   .panel, .training-week { animation: reveal .32s ease-out; }
   @keyframes confirm-set { from { background: #bcff3233; } }
@@ -418,6 +506,7 @@ body:has(.ambient[open]) :is(.dashboard, .exercise-tip) { opacity: 0; }
   .report-table table { font-size: .78rem; }
 }
 @media print {
+  .record-trophy { filter: none; }
   :root { color-scheme: light; }
   body, :root { background: white; }
   #root > :not(.dashboard), .dashboard > :not(.training-report),

@@ -75,7 +75,9 @@ Line chart displaying the accumulated Volume (reps x weight) over the course of 
 
 ### WeeklyScheduleBuilder
 
-A component displaying every day of the week, allowing the user to assign what category of exercises should be done on that day.
+Select **Edit schedule** on the Weekly Training Schedule or go to **Settings → Weekly Schedule**. Choose a primary workout or Rest for each day. Combine Couch to 5K, HIIT, Core Circuit and Recovery / Mobility independently, including on rest days. The × selector sets the number of Core Circuit rounds. Changes save automatically.
+
+Run reminders and the recovery spacing guide follow the selected run days. HIIT days are shared with Conditioning Settings and control when the circuit is offered. Select a Core Circuit link to view the exercise guide. Full backups include the schedule. Older schedules use the original run, core and mobility days and keep their saved HIIT days.
 
 ### WorkoutTypeVolumeChart
 

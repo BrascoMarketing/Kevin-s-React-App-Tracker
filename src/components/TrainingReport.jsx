@@ -4,6 +4,7 @@ import { formatDuration } from "../utils/conditioning";
 import { parseCountdownDate } from "../utils/countdown";
 import ConditioningHistory from "./ConditioningHistory";
 import Counter from "./Counter";
+import { TrophyIcon } from "@heroicons/react/24/solid";
 
 const number = n => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 const dateLabel = day => parseCountdownDate(day)?.toLocaleDateString("en-US", { timeZone: "UTC", dateStyle: "medium" });
@@ -149,7 +150,7 @@ export default function TrainingReport({ report, history, conditioning, assessme
         <h3>Personal bests</h3>
         <ul className="best-list">{records.map((r,i) => <li key={i}>
           {dateLabel(r.day)} / {r.name} / {r.metric === "hold" ? formatDuration(r.value) + " hold" : number(r.value) + " lb volume"}
-          <strong>{formatBadges(r.badges, programTitle)}</strong>
+          <strong><TrophyIcon className="record-trophy" /> {formatBadges(r.badges, programTitle)}</strong>
         </li>)}</ul>
       </div>}
       <ConditioningHistory logs={report.conditioning} />

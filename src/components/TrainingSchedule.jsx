@@ -1,5 +1,7 @@
 import "./TrainingSchedule.css";
-import { couchTo5k, couchTo5kWithCore, runDays, trainingSchedule } from "../data/trainingSchedule";
+import { PencilSquareIcon } from "@heroicons/react/24/outline";
+import { hasExtras, runSpacing } from "../data/trainingSchedule";
+import ScheduledActivities from "./ScheduledActivities";
 
 const coreCircuit = [
   ["Sit-ups", "15–20 reps"],
@@ -8,36 +10,39 @@ const coreCircuit = [
   ["Plank", "45–60 seconds"],
 ];
 
-const activityColors = {
-  HIIT: "text-orange-400",
-  "Core Circuit": "text-blue-400",
-  [couchTo5k]: "text-green-400",
-  [couchTo5kWithCore]: "text-green-400",
-};
-
-export default function TrainingSchedule({ profile, viewedDayName }) {
+export default function TrainingSchedule({ profile, week, viewedDayName, onEdit }) {
+  const gaps = runSpacing(week);
+  const coreDays = week.filter(plan => plan.coreRounds);
+  const legDays = week.filter(plan => plan.primary === "Legs" && !hasExtras(plan));
   return (
     <section
       aria-labelledby="training-schedule-heading"
       className="min-w-0 space-y-4 rounded-xl border border-white/20 bg-white/10 p-4 text-white shadow-lg lg:col-span-2"
     >
-      <div>
-        <h2 id="training-schedule-heading" className="text-xl font-bold">Weekly Training Schedule</h2>
-        <p className="text-sm text-gray-300 [overflow-wrap:anywhere]">
-          {profile.title}{profile.subtitle && ` — ${profile.subtitle}`}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="training-schedule-heading" className="text-xl font-bold">Weekly Training Schedule</h2>
+          <p className="text-sm text-gray-300 [overflow-wrap:anywhere]">
+            {profile.title}{profile.subtitle && ` — ${profile.subtitle}`}
+          </p>
+        </div>
+        <button type="button" onClick={onEdit} aria-haspopup="dialog"
+          className="flex items-center gap-2 rounded-md border border-gray-600 px-3 py-2 text-sm text-[var(--ice)] hover:bg-white/5">
+          <PencilSquareIcon width="17" /> Edit schedule
+        </button>
       </div>
 
-      <table aria-labelledby="training-schedule-heading" className="w-full text-left text-sm">
+      <table aria-labelledby="training-schedule-heading" className="weekly-plan w-full text-left text-sm">
         <thead>
           <tr>
             <th scope="col" className="pb-2 pr-2">Day</th>
             <th scope="col" className="pb-2 pr-2">Primary Workout</th>
-            <th scope="col" className="pb-2">Secondary Activity</th>
+            <th scope="col" className="pb-2">Extra Activities</th>
           </tr>
         </thead>
         <tbody>
-          {trainingSchedule.map(([day, workout, activity]) => {
+          {week.map(plan => {
+            const { day, primary } = plan;
             const isViewedDay = day === viewedDayName;
             return (
               <tr
@@ -55,8 +60,8 @@ export default function TrainingSchedule({ profile, viewedDayName }) {
                     </span>
                   )}
                 </th>
-                <td className={`py-2 pr-2 ${activityColors[workout] ?? ""}`}>{workout}</td>
-                <td className={`py-2 ${activityColors[activity] ?? ""}`}>{activity}</td>
+                <td className="py-2 pr-2">{primary}</td>
+                <td className="py-2"><ScheduledActivities plan={plan} inTable /></td>
               </tr>
             );
           })}
@@ -66,21 +71,18 @@ export default function TrainingSchedule({ profile, viewedDayName }) {
       <div className="space-y-2 border-t border-white/20 pt-4">
         <h3 className="font-semibold">Running frequency and recovery spacing</h3>
         <ul className="grid grid-cols-7 gap-1 text-center text-xs">
-          {trainingSchedule.map(([day]) => {
-            const isRunDay = runDays.includes(day);
-
-            return (
-              <li key={day}>
-                <span className="block text-gray-300">{day.slice(0, 3)}</span>
-                <span className={`mt-1 block rounded-md py-2 ${isRunDay ? "bg-green-400/[0.15] font-semibold text-green-300" : "bg-white/5 text-gray-300"}`}>
-                  {isRunDay ? "Run" : "Lift"}
-                </span>
-              </li>
-            );
-          })}
+          {week.map(plan => (
+            <li key={plan.day}>
+              <span className="block text-gray-300">{plan.day.slice(0, 3)}</span>
+              <span className={`mt-1 block rounded-md py-2 ${plan.run ? "bg-green-400/[0.15] font-semibold text-green-300" : "bg-white/5 text-gray-300"}`}>
+                {plan.run ? "Run" : plan.primary !== "Rest" ? "Lift" : hasExtras(plan) ? "Other" : "Rest"}
+              </span>
+            </li>
+          ))}
         </ul>
         <p className="text-sm text-gray-300">
-          Runs are spaced 48 hours from Sunday to Tuesday, 48 hours from Tuesday to Thursday, and 72 hours from Thursday to Sunday.
+          {gaps.length === 0 ? "No Couch to 5K runs scheduled." :
+            gaps.map(({ day, next, hours }) => `${hours} hours from ${day} to ${next}`).join(" · ")}
         </p>
       </div>
 
@@ -103,8 +105,9 @@ export default function TrainingSchedule({ profile, viewedDayName }) {
           </tbody>
         </table>
         <p className="text-sm text-gray-300">
-          <strong>Tuesday &amp; Saturday:</strong> 2 rounds<br />
-          <strong>Thursday:</strong> 3 rounds<br />
+          {coreDays.map(({ day, coreRounds }) => (
+            <span className="block" key={day}><strong>{day}</strong> · {coreRounds} {coreRounds === 1 ? "round" : "rounds"}</span>
+          ))}
           <strong>Rest:</strong> 30–60 seconds as needed
         </p>
       </div>
@@ -112,9 +115,9 @@ export default function TrainingSchedule({ profile, viewedDayName }) {
       <div>
         <h3 className="mb-2 font-semibold">Training Notes</h3>
         <ul className="list-disc space-y-1 pl-5 text-sm text-gray-300">
-          <li><strong>HIIT:</strong> 10–15 minutes of quality conditioning.</li>
+          {week.some(plan => plan.hiit) && <li><strong>HIIT:</strong> Start your circuit from Finish Workout on scheduled days.</li>}
           <li><strong>Core Circuit:</strong> Prioritize controlled movement and proper form. Avoid training to failure.</li>
-          <li><strong>Wednesday:</strong> No additional conditioning after leg day.</li>
+          {legDays.map(({ day }) => <li key={day}><strong>{day}:</strong> No additional conditioning scheduled after leg day.</li>)}
           <li><strong>Fitness Assessments:</strong> Track performance, identify weaknesses, and adjust training accordingly.</li>
           <li><strong>Burpee Tax:</strong> Counts toward total conditioning workload. Reduce or skip when recovery demands it.</li>
         </ul>

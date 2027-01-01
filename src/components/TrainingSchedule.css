@@ -1,3 +1,22 @@
+[data-activity="run"] { --activity: #86efac; }
+[data-activity="hiit"] { --activity: #fb923c; }
+[data-activity="coreRounds"] { --activity: #7db9ff; }
+[data-activity="mobility"] { --activity: #c4b5fd; }
+.scheduled-activities { display: flex; gap: 5px; flex-wrap: wrap; }
+.scheduled-activities li {
+  color: var(--activity);
+  background: color-mix(in srgb, var(--activity) 10%, transparent);
+  font-size: .82rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+.scheduled-activities a { text-decoration: underline; text-underline-offset: 3px; }
+#core-circuit-heading { scroll-margin-top: 16px; }
+.weekly-plan { table-layout: fixed; overflow-wrap: anywhere; }
+.weekly-plan th:first-child { width: min(26%, 150px); }
+.weekly-plan th:nth-child(2) { width: 27%; }
+
 .training-schedule-trace {
   fill: none;
   stroke: currentColor;

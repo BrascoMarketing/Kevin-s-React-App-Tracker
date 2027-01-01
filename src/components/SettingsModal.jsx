@@ -19,14 +19,16 @@ const sections = [
 
 export default function SettingsModal({
   dialog, conditioning, saveConditioning, exercises, setExercises, categoryOrder, setCategoryOrder,
-  exerciseCategories, setExerciseCategories, weeklySchedule, setWeeklySchedule,
+  exerciseCategories, setExerciseCategories, weeklySchedule, saveSchedule, week, setActivities, active, setActive,
 }) {
-  const [active, setActive] = useState(sections[0].name);
   const [notification, setNotification] = useState("");
 
-  function saveSchedule(schedule) {
-    localStorage.setItem("weeklySchedule", JSON.stringify(schedule));
-    setWeeklySchedule(schedule);
+  function changeActivity(day, key, value) {
+    if (key === "hiit") {
+      saveConditioning({ ...conditioning, days: { ...conditioning.days, [day]: value } });
+    } else {
+      setActivities(previous => ({ ...previous, [day]: { ...previous[day], [key]: value } }));
+    }
   }
 
   return (
@@ -55,10 +57,13 @@ export default function SettingsModal({
         <div className="settings-content">
           {notification && <p role="status" className="settings-notice">{notification}</p>}
           <div hidden={active !== "Weekly Schedule"}>
-            <WeeklyScheduleBuilder exerciseCategories={exerciseCategories} schedule={weeklySchedule} onChange={saveSchedule} />
+            <WeeklyScheduleBuilder exerciseCategories={exerciseCategories} week={week}
+              onPrimaryChange={(day, value) => saveSchedule({ ...weeklySchedule, [day]: value })}
+              onActivityChange={changeActivity} />
           </div>
           <div hidden={active !== "Conditioning Settings"}>
-            <ConditioningSettings settings={conditioning} onSave={saveConditioning} />
+            <ConditioningSettings settings={conditioning} onSave={saveConditioning}
+              onDayChange={(day, enabled) => changeActivity(day, "hiit", enabled)} />
           </div>
           <div hidden={active !== "Exercise Library"}>
             <h2 className="mb-4">Exercise Library</h2>

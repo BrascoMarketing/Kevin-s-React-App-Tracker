@@ -7,14 +7,7 @@ import { getCategoryColor } from '../utils/categoryColors';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
 
-export default function WorkoutTypeVolumeChart({ logs, viewedDate, exerciseCategories }) {
-  // Safely get the weekly schedule from localStorage
-  const weeklySchedule = JSON.parse(localStorage.getItem('weeklySchedule') || '{}');
-
-  // Determine workout type based on the viewedDate
-  const dayName = viewedDate.toLocaleDateString("en-US", { weekday: "long" });
-  const workoutType = weeklySchedule[dayName] || "Rest";
-
+export default function WorkoutTypeVolumeChart({ logs, workoutType, exerciseCategories }) {
   // Filter logs by workout type only
   const filteredLogs = logs.filter((log) => {
     return log.type === workoutType && hasVolumeSets(log);
@@ -30,7 +23,7 @@ export default function WorkoutTypeVolumeChart({ logs, viewedDate, exerciseCateg
   const averageVolume = labels.length ? (totalVolume / labels.length).toFixed(2) : 0;
 
   const category = exerciseCategories.find(({ name }) => name === workoutType);
-  const lineColor = category?.color ? getCategoryColor(workoutType, category.color) : "#36e1f5";
+  const lineColor = getCategoryColor(workoutType, category?.color);
 
   const data = {
     labels,

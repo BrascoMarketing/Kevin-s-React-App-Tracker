@@ -1,30 +1,50 @@
-import { weekdays } from "../utils/conditioning";
+import { activityOptions, maxCoreRounds } from "../data/trainingSchedule";
 
-export default function WeeklyScheduleBuilder({ exerciseCategories, schedule, onChange }) {
+export default function WeeklyScheduleBuilder({ exerciseCategories, week, onPrimaryChange, onActivityChange }) {
+  const categories = exerciseCategories.filter(cat => cat.name !== "Rest");
   return (
-    <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg">
-      <h2 className="text-white text-xl font-bold mb-4">Weekly Schedule</h2>
+    <div className="schedule-builder">
+      <h2 className="mb-2">Weekly Schedule</h2>
+      <p className="text-sm text-gray-300 mb-3">
+        Pick a primary workout and any extras. Use × to set Core Circuit rounds. Changes save automatically.
+      </p>
       <ul className="schedule-rows">
-        {weekdays.map((day) => (
-          <li key={day} className="flex justify-between items-center">
-            <span>{day}</span>
-            <select
-              aria-label={day}
-              value={schedule[day] || "Rest"}
-              onChange={(e) => onChange({ ...schedule, [day]: e.target.value })}
-              className="bg-zinc-800 text-white border border-gray-600 p-1 rounded"
-            >
-              <option value="Rest">Rest</option>
-              {exerciseCategories
-                .filter((cat) => cat.name !== "Rest")
-                .map((cat) => (
-                  <option key={cat.id} value={cat.name}>
-                    {cat.name}
-                  </option>
+        {week.map(plan => {
+          const { day, primary, coreRounds } = plan;
+          return (
+            <li key={day}>
+              <label className="schedule-primary">
+                {day}
+                <select aria-label={day} value={primary} onChange={e => onPrimaryChange(day, e.target.value)}>
+                  <option value="Rest">Rest</option>
+                  {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
+                </select>
+              </label>
+              <div className="schedule-options" role="group" aria-label={`${day} extras`}>
+                {activityOptions.map(({ key, label }) => (
+                  <div key={key} data-activity={key} className="schedule-option">
+                    <label>
+                      <input type="checkbox" aria-label={`${day} ${label}`} checked={Boolean(plan[key])}
+                        onChange={event => {
+                          const enabled = event.target.checked;
+                          onActivityChange(day, key, key === "coreRounds" ? (enabled ? 2 : 0) : enabled);
+                        }} />
+                      {label}
+                    </label>
+                    {key === "coreRounds" && coreRounds > 0 && (
+                      <select aria-label={`${day} Core Circuit rounds`} value={coreRounds}
+                        onChange={e => onActivityChange(day, key, Number(e.target.value))}>
+                        {Array.from({ length: maxCoreRounds }, (_, i) => (
+                          <option key={i} value={i + 1}>{i + 1}×</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 ))}
-            </select>
-          </li>
-        ))}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

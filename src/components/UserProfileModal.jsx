@@ -6,6 +6,7 @@ import { validConditioning, validConditioningLogs, weekdays } from "../utils/con
 import { validAssessments } from "../utils/assessments";
 import { parseCountdownDate } from "../utils/countdown";
 import { validRunProgress } from "../utils/couchTo5k";
+import { originalActivities, validWeeklyActivities } from "../data/trainingSchedule";
 import { DEFAULT_TITLE, normalizeProfile, profileLimits } from "../utils/profile";
 import ProfileBadge from "./ProfileBadge";
 import "./UserProfileModal.css";
@@ -13,6 +14,7 @@ import "./UserProfileModal.css";
 export default function UserProfileModal({
   profile, saveProfile, kickoff, saveKickoff, years, backup, markBackup, onClose,
   setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments, saveRunProgress,
+  saveSchedule, saveConditioning, setActivities,
 }) {
   const dialog = useRef(null);
   useEffect(() => {
@@ -56,13 +58,15 @@ export default function UserProfileModal({
       if (!Object.hasOwn(saved, "couchTo5k")) saved.couchTo5k = [];
       const current = snapshot();
       const hasProfile = Object.hasOwn(saved, "profile");
+      const hasActivities = Object.hasOwn(saved, "weeklyActivities");
       if (!hasProfile) delete current.profile;
+      if (!hasActivities) delete current.weeklyActivities;
       if (JSON.stringify(saved) !== JSON.stringify(current)) {
         setMessage("This file differs from the current full backup. No data was restored.");
         return;
       }
-      if (!hasProfile) {
-        setMessage("Your training data matches. Download a new backup to include your profile.");
+      if (!hasProfile || !hasActivities) {
+        setMessage("Your training data matches. Download a new backup to include all profile and schedule settings.");
         return;
       }
       markBackup("verified", localDateString());
@@ -92,6 +96,8 @@ export default function UserProfileModal({
           throw new Error("Invalid kickoff date");
         }
         const hasSettings = Object.hasOwn(importedData, "conditioning");
+        const hasActivities = Object.hasOwn(importedData, "weeklyActivities");
+        if (hasActivities && !validWeeklyActivities(importedData.weeklyActivities)) throw new Error("Invalid weekly activities");
         const hasRuns = Object.hasOwn(importedData, "couchTo5k");
         if (hasRuns && !validRunProgress(importedData.couchTo5k)) throw new Error("Invalid Couch to 5K progress");
         const hasAssessments = Object.hasOwn(importedData, "assessments");
@@ -107,12 +113,14 @@ export default function UserProfileModal({
         if (importedData.kickoff) saveKickoff(importedData.kickoff);
         if (importedData.exercises) localStorage.setItem("exercises", JSON.stringify(importedData.exercises));
         if (importedData.categoryOrder) localStorage.setItem("categoryOrder", JSON.stringify(importedData.categoryOrder));
-        if (importedData.weeklySchedule) localStorage.setItem("weeklySchedule", JSON.stringify(importedData.weeklySchedule));
+        if (importedData.weeklySchedule) saveSchedule(importedData.weeklySchedule);
+        if (hasActivities) setActivities(importedData.weeklyActivities);
+        else if (importedData.weeklySchedule) setActivities(originalActivities);
         if (importedData.exerciseCategories) localStorage.setItem("exerciseCategories", JSON.stringify(importedData.exerciseCategories));
         if (importedData.exerciseLogs) localStorage.setItem("exerciseLogs", JSON.stringify(importedData.exerciseLogs));
         if (importedData.userBodyWeight != null) localStorage.setItem("userBodyWeight", importedData.userBodyWeight);
 
-        if (hasSettings) localStorage.setItem("conditioning", JSON.stringify(importedData.conditioning));
+        if (hasSettings) saveConditioning(importedData.conditioning);
         if (hasLogs) localStorage.setItem("conditioningLogs", JSON.stringify(importedData.conditioningLogs));
 
         if (hasAssessments) saveAssessments(importedData.assessments);

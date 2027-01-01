@@ -10,15 +10,18 @@ const numberFields = {
   burpeeTarget: "Target repetitions",
 };
 
-export default function ConditioningSettings({ settings, onSave }) {
-  const [draft, setDraft] = useState(settings);
-  const [exerciseText, setExerciseText] = useState(settings.exercises.join("\n"));
+export default function ConditioningSettings({ settings, onSave, onDayChange }) {
+  const [edits, setEdits] = useState({});
+  const [editedText, setEditedText] = useState(null);
   const [saved, setSaved] = useState(false);
+  // Keep unsaved timer edits separate from weekday changes in the schedule.
+  const draft = { ...settings, ...edits };
+  const exerciseText = editedText ?? settings.exercises.join("\n");
   const program = { ...draft, exercises: exerciseText.split("\n").map((name) => name.trim()).filter(Boolean) };
   const valid = validConditioning(program);
 
   function update(key, value) {
-    setDraft((current) => ({ ...current, [key]: value }));
+    setEdits((current) => ({ ...current, [key]: value }));
     setSaved(false);
   }
 
@@ -40,13 +43,15 @@ export default function ConditioningSettings({ settings, onSave }) {
         event.preventDefault();
         if (valid) {
           onSave(program);
+          setEdits({});
+          setEditedText(null);
           setSaved(true);
         }
       }}>
         <label className="block text-sm">
           HIIT exercises in circuit order, one per line
           <textarea required rows={5} className={fieldClass} value={exerciseText}
-            onChange={(event) => { setExerciseText(event.target.value); setSaved(false); }} />
+            onChange={(event) => { setEditedText(event.target.value); setSaved(false); }} />
         </label>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {["work", "recovery", "rounds"].map(numberField)}
@@ -62,12 +67,13 @@ export default function ConditioningSettings({ settings, onSave }) {
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {weekdays.map((day) => (
               <label key={day} className="inline-flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={Boolean(draft.days[day])}
-                  onChange={(event) => update("days", { ...draft.days, [day]: event.target.checked })} />
+                <input type="checkbox" checked={Boolean(settings.days[day])}
+                  onChange={(event) => onDayChange(day, event.target.checked)} />
                 {day}
               </label>
             ))}
           </div>
+          <p className="mt-2 text-sm text-gray-300">HIIT days save automatically and update your weekly schedule.</p>
         </fieldset>
         <fieldset className="space-y-2 border-t border-white/20 pt-3">
           <legend className="font-semibold">The Burpee Tax</legend>

@@ -1,7 +1,7 @@
 import { dayKey, kickoffDefault, metrics, recordScopes } from "./reports.js";
 import { isTimedSet } from "./workoutSets.js";
 
-// Take a snapshot when Finish starts, before any conditioning phases.
+// Shared by completed exercise cards and the snapshot taken when Finish starts.
 export function sessionHighlights(date, category, strengthLogs, history, kickoff = kickoffDefault) {
   const today = new Date(date).setHours(0, 0, 0, 0);
   const scopes = recordScopes(dayKey(date), kickoff).map(scope => ({ ...scope, bests: new Map() }));
@@ -40,7 +40,7 @@ export function sessionHighlights(date, category, strengthLogs, history, kickoff
         const prior = bests.get(log.exerciseId)?.[metric];
         return prior > 0 && effort[metric] > prior;
       }).map(scope => scope.key);
-      if (badges.length) records.push({ name: log.name, [metric]: effort[metric], badges });
+      if (badges.length) records.push({ exerciseId: log.exerciseId, name: log.name, [metric]: effort[metric], badges });
     }
   }
   const lastDay = [...previousDays.keys()].sort((a, b) => b - a)[0];

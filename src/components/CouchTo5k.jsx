@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { BellAlertIcon, CheckCircleIcon, ChevronDownIcon } from "@heroicons/react/24/solid";
 import { localDateString } from "../utils/assessments";
-import { runDays } from "../data/trainingSchedule";
 import { loadRunProgress, runningPlan, workoutLabel } from "../utils/couchTo5k";
 import "./CouchTo5k.css";
 
@@ -54,8 +53,7 @@ function StartingPoint({ count, onSave }) {
   );
 }
 
-export default function CouchTo5k({ date, weekday, progress, onSave }) {
-  const scheduled = runDays.includes(weekday);
+export default function CouchTo5k({ date, weekday, scheduled, progress, onSave }) {
   const [expanded, setExpanded] = useState(scheduled);
   const [error, setError] = useState("");
   if (!progress) {

@@ -2,11 +2,14 @@ import { trendStyle, chartAnimation, crosshair, tracking, floatingTip } from "..
 import { exerciseTooltip, showExerciseTooltip } from "../utils/exerciseTooltip";
 import { loadExerciseLogs } from "../utils/storage";
 import { completeExercise, dayWorkout, removeBonusExercise } from "../utils/dayWorkout";
+import ScheduledActivities from "./ScheduledActivities";
+import { hasExtras } from "../data/trainingSchedule";
 import { formatDuration } from "../utils/conditioning";
 import { describeWorkoutSet, getWorkoutVolume, hasVolumeSets, isTimedSet } from "../utils/workoutSets";
 import { getCategoryColor } from "../utils/categoryColors";
+import { formatBadges } from "../utils/reports";
 import { useRef, useState } from "react";
-import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CalendarDaysIcon, PlusIcon, TrashIcon, CheckBadgeIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
+import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CalendarDaysIcon, PlusIcon, TrashIcon, TrophyIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js';
 
@@ -104,13 +107,6 @@ function LineChart({ exerciseName, logs, timed, lineColor }) {
   );
 }
 
-// Safely get the category assigned for a given date
-function getCategoryForDate(date) {
-  const dayName = date.toLocaleDateString("en-US", { weekday: "long" });
-  const savedSchedule = JSON.parse(localStorage.getItem("weeklySchedule")) || {};
-  return savedSchedule[dayName] || "Rest";
-}
-
 function SetNote({ note }) {
   return note && <p className="whitespace-pre-wrap break-words text-sm text-gray-300">{note}</p>;
 }
@@ -157,14 +153,15 @@ function ExerciseHistory({ id, logs }) {
   );
 }
 
-export default function DayView({ exercises, exerciseCategories, categoryOrder, viewedDate, isPast, setViewedDate, setExerciseLogs, renderFinish }) {
+export default function DayView({ exercises, exerciseCategories, categoryOrder, plan, records, programTitle, viewedDate, isPast, setViewedDate, setExerciseLogs, renderFinish }) {
   const [drafts, setDrafts] = useState({});
   const [bonusSelections, setBonusSelections] = useState({});
   const revealExercise = useRef(null);
+  const animateCheck = useRef(null);
   const [openHistoryKey, setOpenHistoryKey] = useState(null);
-  const viewedCategory = getCategoryForDate(viewedDate);
+  const viewedCategory = plan.primary;
   const category = exerciseCategories.find(({ name }) => name === viewedCategory);
-  const lineColor = category?.color ? getCategoryColor(viewedCategory, category.color) : "#36e1f5";
+  const lineColor = getCategoryColor(viewedCategory, category?.color);
   const savedLogs = loadExerciseLogs();
   const viewedDay = viewedDate.toDateString();
   const dayStart = new Date(viewedDate).setHours(0, 0, 0, 0);
@@ -267,11 +264,12 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
   const workout = viewedCategory === "Rest" ? (
     <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 shadow-lg text-white flex-1">
       <Navigation viewedDate={viewedDate} setViewedDate={setViewedDate} />
-      <h2 className="text-xl font-bold mb-4">Rest Day - Weekly Summary</h2>
+      <ScheduledActivities plan={plan} />
+      <h2 className="text-xl font-bold my-4">{hasExtras(plan) ? plan.day : "Rest Day"} - Weekly Summary</h2>
       {savedLogs.length > 0 ? (
         <WeeklySummary savedLogs={savedLogs} viewedDate={viewedDate} />
       ) : (
-        <p>No workout data available for this week. Enjoy your rest day!</p>
+        <p>No strength workouts logged yet.</p>
       )}
       {otherWorkoutLogs}
     </div>
@@ -284,6 +282,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
         </div>
         <Navigation viewedDate={viewedDate} setViewedDate={setViewedDate} />
       </div>
+      <ScheduledActivities plan={plan} />
       <div className="workout-tools">
         <button aria-label={isToggled ? "Restore scrolling" : "Expand workout"} onClick={toggleClass}>
           {!isToggled ? <ArrowsPointingOutIcon className="h-4 w-4" /> : <ArrowsPointingInIcon className="h-4 w-4" />}
@@ -298,11 +297,12 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
         <p>No exercises assigned for today.</p>
       ) : (
         <div className={`${!isToggled ? 'exercises-wrapper active' : 'exercises-wrapper'} ${!isShowSets ? 'showsetsNo' : 'showsetsYes'}`}>
-          <div className="scroll-window">
+          <div className="scroll-window" style={{ "--category-color": lineColor }}>
             {cards.map(card => {
               const { exercise: ex, bonus } = card;
               const stateKey = exerciseKey(ex.id);
               const currentState = exerciseState(card) || { sets: [], completed: false };
+              const bests = currentState.completed ? records.filter(record => record.exerciseId === ex.id) : [];
               const exerciseLogs = savedLogs
                 .filter((log) => log.exerciseId === ex.id)
                 .sort((a, b) => b.date - a.date);
@@ -351,6 +351,13 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       </span>
                     </button>
                   </h3>
+                  {bests.map(({ volume, hold, badges }) => (
+                    <div key={hold ? "hold" : "volume"} className="exercise-record" role="status">
+                      <TrophyIcon className="record-trophy" />
+                      <span>Personal best · {hold ? `${formatDuration(hold)} hold` : `${volume.toLocaleString()} lb volume`}</span>
+                      <small>{formatBadges(badges, programTitle)}</small>
+                    </div>
+                  ))}
                   {historyOpen && <ExerciseHistory id={historyId} logs={exerciseLogs} />}
                   <div className="exercise-history">
                     {lastLog && (lastLog.sets.length > 0 || lastLog.note) && (
@@ -432,6 +439,7 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                       <button
                         onClick={() => {
                           saveLogs(completeExercise(loadExerciseLogs(), card, currentState, viewedDate, viewedCategory));
+                          animateCheck.current = stateKey;
                           clearDraft(stateKey);
                         }}
                         disabled={ex.timed && !currentState.sets.length}
@@ -443,7 +451,18 @@ export default function DayView({ exercises, exerciseCategories, categoryOrder, 
                   ) : (
                     <div className="completed-actions flex flex-wrap items-center gap-2">
                       <p className="flex items-center text-green-400">
-                        <CheckBadgeIcon className="h-4 w-4 mr-1" /> <span>Completed</span>
+                        <svg className="completion-check" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+                          ref={node => {
+                            if (node && animateCheck.current === stateKey) {
+                              node.classList.add("just-completed");
+                              animateCheck.current = null;
+                            }
+                          }}>
+                          <circle cx="12" cy="12" r="10" pathLength="1" transform="rotate(-90 12 12)" />
+                          <path d="m7 12 3.4 3.5 6.8-7" pathLength="1" />
+                        </svg>
+                        <span>Completed</span>
                       </p>
                       <button
                         onClick={() => {

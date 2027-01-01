@@ -1,11 +1,10 @@
 ﻿import { useState } from "react";
 import MissionComplete from "./MissionComplete";
-import { sessionHighlights } from "../utils/sessionHighlights";
 import { DEFAULT_TITLE } from "../utils/profile";
 import { saveConditioningResult } from "../utils/conditioning";
 import { BurpeeTimer, HiitTimer } from "./ConditioningTimers";
 
-export default function WorkoutFinish({ date, weekday, category, strengthLogs, history, kickoff, programTitle = DEFAULT_TITLE, ready, settings, onLogsChange }) {
+export default function WorkoutFinish({ date, weekday, category, strengthLogs, highlights, programTitle = DEFAULT_TITLE, ready, settings, onLogsChange }) {
   const [session, setSession] = useState(null);
   const [error, setError] = useState("");
   const hiit = Boolean(settings.days[weekday]);
@@ -17,7 +16,7 @@ export default function WorkoutFinish({ date, weekday, category, strengthLogs, h
       day: date.toDateString(),
       settings,
       phase: hiit ? "hiit" : settings.burpeeEnabled ? "burpee" : "summary",
-      ...sessionHighlights(date, category, strengthLogs, history, kickoff),
+      ...highlights,
       exercises: strengthLogs.length,
       sets: strengthLogs.reduce((sum, log) => sum + log.sets.length, 0),
     });

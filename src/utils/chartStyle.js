@@ -7,6 +7,8 @@ export const chartAnimation = window.matchMedia("(prefers-reduced-motion: reduce
   ? false : { duration: 450 };
 
 export function trendStyle(color) {
+  let fill;
+  let top, bottom;
   return {
     borderColor: color,
     borderWidth: 2,
@@ -19,10 +21,15 @@ export function trendStyle(color) {
     backgroundColor({ chart }) {
       const area = chart.chartArea;
       if (!area) return "transparent";
-      const gradient = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-      gradient.addColorStop(0, color + "55");
-      gradient.addColorStop(1, color + "02");
-      return gradient;
+      if (!fill || top !== area.top || bottom !== area.bottom) {
+        ({ top, bottom } = area);
+        fill = chart.ctx.createLinearGradient(0, top, 0, bottom);
+        fill.addColorStop(0, color + "78");
+        fill.addColorStop(0.4, color + "40");
+        fill.addColorStop(0.8, color + "14");
+        fill.addColorStop(1, color + "00");
+      }
+      return fill;
     },
   };
 }

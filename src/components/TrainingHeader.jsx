@@ -1,8 +1,10 @@
 import { Cog6ToothIcon, CheckIcon } from "@heroicons/react/24/solid";
 import { getCountdownDays } from "../utils/countdown";
+import { localDateString } from "../utils/assessments";
+import { activityOptions } from "../data/trainingSchedule";
 import ProfileBadge from "./ProfileBadge";
 
-export default function TrainingHeader({ profile, date, onSelectDate, schedule, logs, countdownDate, openProfile, openAmbient, openSettings }) {
+export default function TrainingHeader({ profile, date, today, onSelectDate, week, logs, countdownDate, openProfile, openAmbient, openSettings }) {
   const logged = new Set(logs.filter(log => log.completed).map(log => new Date(log.date).toDateString()));
   const remaining = getCountdownDays(countdownDate, date);
   return (
@@ -28,24 +30,33 @@ export default function TrainingHeader({ profile, date, onSelectDate, schedule, 
         </button>
       </div>
       <ol className="training-week" aria-label="Selected week">
-        {Array.from({ length: 7 }, (_, i) => {
+        {week.map((plan, i) => {
           const day = new Date(date);
           day.setDate(date.getDate() - date.getDay() + i);
-          const name = day.toLocaleDateString("en-US", { weekday: "long" });
+          const { day: name, primary } = plan;
           const selected = i === date.getDay();
-          const workout = schedule[name] || "Rest";
+          const isToday = localDateString(day) === today;
+          const extras = activityOptions.filter(({ key }) => plan[key]);
           const hasLog = logged.has(day.toDateString());
           const fullDate = day.toLocaleDateString("en-US", { dateStyle: "full" });
+          const description = [fullDate, isToday && "Today", primary, ...extras.map(item => item.label),
+            hasLog && "workout logged"].filter(Boolean).join(", ");
           return (
             <li key={name}>
               <button
                 type="button"
-                aria-current={selected ? "date" : undefined}
-                aria-label={`${fullDate}, ${workout}${hasLog ? ", workout logged" : ""}`}
+                aria-pressed={selected}
+                aria-current={isToday ? "date" : undefined}
+                aria-label={description}
+                title={description}
                 onClick={() => onSelectDate(day)}
               >
                 <b>{name.slice(0, 3)} <span>{day.getDate()}</span></b>
-                <small>{workout}</small>
+                <small>{primary}</small>
+                <span className="week-markers" aria-hidden="true">
+                  {extras.map(({ key }) => <i key={key} data-activity={key} />)}
+                  {isToday && <span className="today-label">Today</span>}
+                </span>
                 {hasLog && <CheckIcon width="18" aria-hidden="true" />}
               </button>
             </li>
