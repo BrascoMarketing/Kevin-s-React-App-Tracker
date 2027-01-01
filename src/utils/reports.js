@@ -47,13 +47,19 @@ export function metrics(log) {
   };
 }
 
-// Only a strict improvement over a previous, comparable effort earns a badge.
+// Keep record comparisons independent of the program's editable name.
 export function recordScopes(day, kickoff) {
+  const year = day.slice(0, 4);
   return [
-    { name: "All-time", start: "" },
-    { name: day.slice(0, 4), start: day.slice(0, 4) + "-01-01" },
-    ...(day >= kickoff ? [{ name: "Operation Second Chapter", start: kickoff }] : []),
+    { key: "all", start: "" },
+    { key: year, start: year + "-01-01" },
+    ...(day >= kickoff ? [{ key: "operation", start: kickoff }] : []),
   ];
+}
+
+export function formatBadges(badges, programTitle) {
+  const program = /^(all-time|\d{4})$/i.test(programTitle) ? `${programTitle} (program)` : programTitle;
+  return badges.map(key => key === "operation" ? program : key === "all" ? "All-time" : key).join(" / ");
 }
 
 export function summarize(logs, conditioning, assessments) {
@@ -132,9 +138,9 @@ export function reportRecords(history, range, kickoff) {
       if (!effort[metric]) continue;
       const badges = [];
       for (const scope of recordScopes(day, kickoff)) {
-        const key = JSON.stringify([log.exerciseId, metric, scope.name]);
+        const key = JSON.stringify([log.exerciseId, metric, scope.key]);
         const best = previous.get(key);
-        if (best && best.day < day && best.value < effort[metric]) badges.push(scope.name);
+        if (best && best.day < day && best.value < effort[metric]) badges.push(scope.key);
         if (!best || best.value < effort[metric]) previous.set(key, { day, value: effort[metric] });
       }
       if (badges.length && day >= range.start) {

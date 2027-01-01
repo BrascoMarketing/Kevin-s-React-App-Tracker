@@ -39,7 +39,7 @@ export function sessionHighlights(date, category, strengthLogs, history, kickoff
       const badges = scopes.filter(({ bests }) => {
         const prior = bests.get(log.exerciseId)?.[metric];
         return prior > 0 && effort[metric] > prior;
-      }).map(scope => scope.name);
+      }).map(scope => scope.key);
       if (badges.length) records.push({ name: log.name, [metric]: effort[metric], badges });
     }
   }

@@ -1,24 +1,38 @@
 import { fullBackup, annualArchive, downloadJson, storageKiB } from "../utils/backup";
 import { localDateString } from "../utils/assessments";
-import { useState } from "react";
-import { XCircleIcon } from '@heroicons/react/24/outline';
+import { useEffect, useRef, useState } from "react";
+import { XMarkIcon } from "@heroicons/react/24/outline";
 import { validConditioning, validConditioningLogs, weekdays } from "../utils/conditioning";
 import { validAssessments } from "../utils/assessments";
 import { parseCountdownDate } from "../utils/countdown";
 import { validRunProgress } from "../utils/couchTo5k";
+import { DEFAULT_TITLE, normalizeProfile, profileLimits } from "../utils/profile";
+import ProfileBadge from "./ProfileBadge";
+import "./UserProfileModal.css";
 
-export default function UserProfileModal({ kickoff, saveKickoff, years, backup, markBackup, onClose, setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments, saveRunProgress }) {
-   const [inputWeight, setInputWeight] = useState(() => {
-    return localStorage.getItem("userBodyWeight") || "";
-  });  
+export default function UserProfileModal({
+  profile, saveProfile, kickoff, saveKickoff, years, backup, markBackup, onClose,
+  setNotification, countdownDate, saveCountdownDate, assessments, saveAssessments, saveRunProgress,
+}) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const popup = dialog.current;
+    popup.showModal();
+    return () => popup.close();
+  }, []);
+
+  const [draft, setDraft] = useState(profile);
+  const [inputWeight, setInputWeight] = useState(() => localStorage.getItem("userBodyWeight") || "");
   const [inputCountdownDate, setInputCountdownDate] = useState(countdownDate);
-
   const [start, setStart] = useState(kickoff);
   const [year, setYear] = useState(String(years[0]));
   const [message, setMessage] = useState("");
-  const snapshot = () => fullBackup(kickoff, countdownDate, assessments);
+  const [importError, setImportError] = useState("");
+  const snapshot = () => fullBackup(kickoff, countdownDate, assessments, profile);
 
-  const handleSave = () => {
+  const handleSave = (event) => {
+    event.preventDefault();
+    saveProfile(normalizeProfile(draft));
     saveKickoff(start);
     localStorage.setItem("userBodyWeight", inputWeight);
     saveCountdownDate(inputCountdownDate);
@@ -40,8 +54,15 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
     try {
       const saved = JSON.parse(await file.text());
       if (!Object.hasOwn(saved, "couchTo5k")) saved.couchTo5k = [];
-      if (JSON.stringify(saved) !== JSON.stringify(snapshot())) {
+      const current = snapshot();
+      const hasProfile = Object.hasOwn(saved, "profile");
+      if (!hasProfile) delete current.profile;
+      if (JSON.stringify(saved) !== JSON.stringify(current)) {
         setMessage("This file differs from the current full backup. No data was restored.");
+        return;
+      }
+      if (!hasProfile) {
+        setMessage("Your training data matches. Download a new backup to include your profile.");
         return;
       }
       markBackup("verified", localDateString());
@@ -54,15 +75,19 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
   const handleImport = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    e.target.value = "";
+    setImportError("");
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const importedData = JSON.parse(event.target.result);
         if (importedData.kind === "annual-report") {
-          setMessage("A single-year report cannot restore the tracker. Choose a full backup.");
+          setImportError("A single-year report cannot restore the tracker. Choose a full backup.");
           return;
         }
+        // Validate before changing any saved data. Older backups leave the current profile intact.
+        const restoredProfile = Object.hasOwn(importedData, "profile") ? normalizeProfile(importedData.profile) : null;
         if (Object.hasOwn(importedData, "kickoff") && (!parseCountdownDate(importedData.kickoff) || importedData.kickoff < "1900-01-08")) {
           throw new Error("Invalid kickoff date");
         }
@@ -85,90 +110,89 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
         if (importedData.weeklySchedule) localStorage.setItem("weeklySchedule", JSON.stringify(importedData.weeklySchedule));
         if (importedData.exerciseCategories) localStorage.setItem("exerciseCategories", JSON.stringify(importedData.exerciseCategories));
         if (importedData.exerciseLogs) localStorage.setItem("exerciseLogs", JSON.stringify(importedData.exerciseLogs));
-        if (importedData.userBodyWeight) localStorage.setItem("userBodyWeight", importedData.userBodyWeight);
+        if (importedData.userBodyWeight != null) localStorage.setItem("userBodyWeight", importedData.userBodyWeight);
 
         if (hasSettings) localStorage.setItem("conditioning", JSON.stringify(importedData.conditioning));
         if (hasLogs) localStorage.setItem("conditioningLogs", JSON.stringify(importedData.conditioningLogs));
 
         if (hasAssessments) saveAssessments(importedData.assessments);
         if (hasRuns) saveRunProgress(importedData.couchTo5k);
+        if (restoredProfile) saveProfile(restoredProfile);
 
         setNotification("Backup restored successfully! Please refresh to see changes.");
         setTimeout(() => setNotification(""), 3000);
         onClose();
       } catch (err) {
         console.error("Import failed", err);
-        setNotification("Failed to import backup. Please check the file format.");
-        setTimeout(() => setNotification(""), 3000);
+        setImportError("Failed to import backup. Please check the file format.");
       }
     };
     reader.readAsText(file);
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
-      <div className="relative max-h-[90vh] overflow-y-auto bg-zinc-900 text-white p-6 rounded-lg space-y-4 w-full max-w-3xl">
-
-        <button 
-          onClick={onClose} 
-          className="absolute transition duration-300 ease-in-out top-2 right-2 text-white-400 hover:text-blue-500"
-          aria-label="Close"
-        >
-          <XCircleIcon className="h-6 w-6" />
-        </button>
-
-        
-        <div>
-
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8">
-
-          <div className="lg:col-span-1 space-y-4">
-            <h2 className="text-xl font-bold mb-2">Your Profile</h2>
-            <label className="block mb-1 font-semibold">Body Weight (lbs)</label>
-            <input
-              type="number"
-              value={inputWeight}
-              onChange={(e) => setInputWeight(e.target.value)}
-              className="w-full bg-gray-700 text-white border border-gray-600 rounded p-2"
-            />
-            <label className="block font-semibold">
-              Countdown Target Date
-              <input
-                type="date"
-                value={inputCountdownDate}
-                onChange={(e) => setInputCountdownDate(e.target.value)}
-                className="block w-full mt-1 bg-gray-700 text-white border border-gray-600 rounded p-2 [color-scheme:dark]"
-              />
+    <dialog ref={dialog} className="profile-modal" aria-label="Profile and backups" onCancel={onClose}>
+      <button onClick={onClose} className="absolute top-2 right-2 p-2 text-gray-300 hover:text-white" aria-label="Close">
+        <XMarkIcon className="h-6 w-6" />
+      </button>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8">
+          <form className="profile-form" onSubmit={handleSave}>
+            <h2>Your Profile</h2>
+            <div>
+              <label htmlFor="profile-name">Display name</label>
+              <div className="mt-1 flex items-center gap-3">
+                <input id="profile-name" type="text" autoComplete="name" placeholder="Your name" maxLength={profileLimits.displayName}
+                  value={draft.displayName} onChange={event => setDraft({ ...draft, displayName: event.target.value })} />
+                <ProfileBadge name={draft.displayName} />
+              </div>
+            </div>
+            <label>
+              App title
+              <input type="text" placeholder={DEFAULT_TITLE} maxLength={profileLimits.title}
+                value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
             </label>
-            <label className="block font-semibold">Operation Second Chapter kickoff
+            <label>
+              Subtitle
+              <input type="text" placeholder="Optional" maxLength={profileLimits.subtitle}
+                value={draft.subtitle} onChange={event => setDraft({ ...draft, subtitle: event.target.value })} />
+            </label>
+            <label>
+              Body Weight (lbs)
+              <input type="number" step="any" value={inputWeight} onChange={e => setInputWeight(e.target.value)} />
+            </label>
+            <label>
+              Program start date
               <input type="date" value={start} min="1900-01-08" max="9999-12-31"
-                onChange={e => setStart(e.target.value)} className="block w-full mt-1 bg-gray-700 border border-gray-600 rounded p-2" />
+                onChange={e => setStart(e.target.value)} aria-describedby="baseline-hint" />
             </label>
-            <p className="text-sm text-gray-300">The seven days before kickoff are baseline week.</p>
+            <p id="baseline-hint" className="text-sm text-gray-300">The previous seven days are your baseline week.</p>
+            <label>
+              Countdown Target Date
+              <input type="date" value={inputCountdownDate} onChange={e => setInputCountdownDate(e.target.value)} />
+            </label>
             {inputCountdownDate && (
               <button type="button" onClick={() => setInputCountdownDate("")} className="text-sm text-gray-300 underline">
                 Clear countdown date
               </button>
             )}
             <div className="flex justify-end space-x-2 mt-2">
-              <button onClick={onClose} className="px-3 py-1 rounded bg-gray-600 hover:bg-gray-500">
+              <button type="button" onClick={onClose} className="px-4 py-2 rounded bg-gray-700 hover:bg-gray-600">
                 Cancel
               </button>
               <button
-                onClick={handleSave}
+                type="submit"
                 disabled={!parseCountdownDate(start) || start < "1900-01-08" || (inputCountdownDate !== "" && !parseCountdownDate(inputCountdownDate))}
-                className="px-3 py-1 rounded bg-green-600 hover:bg-green-500 disabled:opacity-50"
+                className="px-5 py-2 rounded bg-[var(--lime)] text-gray-900 font-bold disabled:opacity-50"
               >
                 Save
               </button>
             </div>
-          </div>
-
+          </form>
 
           <div className="lg:col-span-1 space-y-4">
             <div>
-              <h2 className="text-xl font-bold mb-2">Data</h2>
-              <h3 className="text-sm font-semibold mb-1 mt-4">Backup Your Data</h3>
+              <h2>Backups</h2>
+              <p className="text-sm text-gray-300 mt-4">Full backups include your saved profile, settings and workout history.</p>
               <button onClick={handleExport} className="w-full bg-blue-600 hover:bg-blue-500 text-white p-2 mt-2 rounded">
                 Download Backup
               </button>
@@ -192,13 +216,15 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold mb-1">Restore from Backup</h3>
+              <label htmlFor="restore-backup" className="text-sm font-semibold mb-1">Restore from Backup</label>
               <input
+                id="restore-backup"
                 type="file"
                 accept=".json"
                 onChange={handleImport}
                 className="w-full bg-gray-700 text-white border border-gray-600 rounded p-2 mt-2"
               />
+              {importError && <p role="alert" className="text-sm text-red-300 mt-2">{importError}</p>}
             </div>
           </div>
 
@@ -229,15 +255,7 @@ export default function UserProfileModal({ kickoff, saveKickoff, years, backup, 
             </fieldset>
           </section>
 
-        </div>
-
-
-          
-        </div>
-
-        
-
       </div>
-    </div>
+    </dialog>
   );
 }

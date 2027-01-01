@@ -15,7 +15,7 @@ const activityColors = {
   [couchTo5kWithCore]: "text-green-400",
 };
 
-export default function TrainingSchedule({ viewedDayName }) {
+export default function TrainingSchedule({ profile, viewedDayName }) {
   return (
     <section
       aria-labelledby="training-schedule-heading"
@@ -23,7 +23,9 @@ export default function TrainingSchedule({ viewedDayName }) {
     >
       <div>
         <h2 id="training-schedule-heading" className="text-xl font-bold">Weekly Training Schedule</h2>
-        <p className="text-sm text-gray-300">Operation Second Chapter — Physical Readiness</p>
+        <p className="text-sm text-gray-300 [overflow-wrap:anywhere]">
+          {profile.title}{profile.subtitle && ` — ${profile.subtitle}`}
+        </p>
       </div>
 
       <table aria-labelledby="training-schedule-heading" className="w-full text-left text-sm">

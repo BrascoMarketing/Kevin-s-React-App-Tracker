@@ -1,7 +1,8 @@
 import { formatDuration } from "../utils/conditioning";
+import { formatBadges } from "../utils/reports";
 import Counter from "./Counter";
 
-export default function MissionComplete({ session, onClose }) {
+export default function MissionComplete({ session, programTitle, onClose }) {
   const { category, day, exercises, sets, volume, holdSeconds, comparison, records, hiit, burpee } = session;
   const achieved = sets > 0 || hiit?.seconds > 0 || burpee?.seconds > 0 || burpee?.reps > 0;
   return (
@@ -17,7 +18,7 @@ export default function MissionComplete({ session, onClose }) {
             {Array.from({ length: 16 }, (_, i) => <i key={i} style={{ "--angle": `${i * 22.5}deg` }} />)}
           </div>
         )}
-        <p className="mission-date">{category} / {day}</p>
+        <p className="mission-date">{programTitle} / {category} / {day}</p>
         <h2>{achieved ? "Mission Complete" : "Session summary"}</h2>
         {exercises > 0 && (
           <dl>
@@ -36,7 +37,7 @@ export default function MissionComplete({ session, onClose }) {
         )}
         {records.map(({ name, volume, hold, badges }, i) => (
           <p className="record" key={i}>
-            <b>Personal best / {badges.join(" / ")}</b> {name} / {hold ? `${formatDuration(hold)} hold` : `${volume.toLocaleString()} lb volume`}
+            <b>Personal best / {formatBadges(badges, programTitle)}</b> {name} / {hold ? `${formatDuration(hold)} hold` : `${volume.toLocaleString()} lb volume`}
           </p>
         ))}
         {hiit && <p>HIIT / {hiit.rounds} of {hiit.plannedRounds} rounds / {formatDuration(hiit.seconds)}</p>}

@@ -5,6 +5,7 @@ import DayView from "./components/DayView";
 import VolumeChart from "./components/VolumeChart";
 import WorkoutTypeVolumeChart from "./components/WorkoutTypeVolumeChart";
 import { loadExerciseLogs } from "./utils/storage";
+import { loadProfile, PROFILE_KEY } from "./utils/profile";
 import CalendarPanel from "./components/CalendarPanel";
 import DailyProgressRing from './components/DailyProgressRing';
 import TrainingHeader from "./components/TrainingHeader";
@@ -26,6 +27,13 @@ import { availableAssessments, loadAssessments, localDateString } from "./utils/
 function App() {
   const ambient = useRef(null);
   const settingsDialog = useRef(null);
+  const [profile, setProfile] = useState(loadProfile);
+  useEffect(() => {
+    document.title = [profile.title, profile.subtitle].filter(Boolean).join(" | ");
+    // Remember the initial choice before a new user's activity looks like legacy data.
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  }, [profile]);
+
   const [today, setToday] = useState(() => localDateString());
   useEffect(() => {
     let timer;
@@ -117,7 +125,7 @@ function App() {
 
   
   const [exerciseLogs, setExerciseLogs] = useState(loadExerciseLogs());
-  const report = useReporting(today, kickoff, exerciseLogs, conditioningLogs, assessments);
+  const report = useReporting(today, kickoff, exerciseLogs, conditioningLogs, assessments, profile.title);
   const [viewedDate, setViewedDate] = useState(new Date());
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [notification, setNotification] = useState("");
@@ -225,13 +233,14 @@ return (
         )}    
     <AmbientMode dialog={ambient} />
     <div className="dashboard">
-        <TrainingHeader date={viewedDate} onSelectDate={setViewedDate} schedule={weeklySchedule} logs={exerciseLogs}
+        <TrainingHeader profile={profile} date={viewedDate} onSelectDate={setViewedDate} schedule={weeklySchedule} logs={exerciseLogs}
           openSettings={() => settingsDialog.current.showModal()}
           openAmbient={() => ambient.current.showModal()}
           countdownDate={countdownDate} openProfile={() => setIsProfileOpen(true)} />
 
         {isProfileOpen && (
           <UserProfileModal kickoff={kickoff} saveKickoff={saveKickoff} years={report.years} backup={backup} markBackup={markBackup}
+            profile={profile} saveProfile={setProfile}
             onClose={() => setIsProfileOpen(false)}
             setNotification={setNotification}
             countdownDate={countdownDate}
@@ -268,7 +277,7 @@ return (
               setViewedDate={setViewedDate}
               setExerciseLogs={setExerciseLogs}
               renderFinish={(ready) => (
-                <WorkoutFinish kickoff={kickoff} history={exerciseLogs} date={viewedDate} weekday={viewedDayName} category={viewedCategory}
+                <WorkoutFinish programTitle={profile.title} kickoff={kickoff} history={exerciseLogs} date={viewedDate} weekday={viewedDayName} category={viewedCategory}
                   strengthLogs={viewedLogs.filter((log) => log.completed)} ready={ready}
                   settings={conditioning} onLogsChange={setConditioningLogs} />
               )} />
@@ -305,8 +314,8 @@ return (
             </section>
         </div>
 
-        <FitnessAssessments data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
-        <TrainingSchedule viewedDayName={viewedDayName} />
+        <FitnessAssessments programTitle={profile.title} data={assessments} onSave={saveAssessments} onEdit={setAssessmentEditor} />
+        <TrainingSchedule profile={profile} viewedDayName={viewedDayName} />
         <TrainingReport report={report} history={exerciseLogs} conditioning={conditioningLogs} assessments={assessments} />
 
         <SettingsModal

@@ -1,6 +1,5 @@
-import { periods } from "../utils/useReporting";
 import { useMemo } from "react";
-import { assessmentRows, filterDates, periodRange, previousYear, reportRecords, strengthRows, summarize } from "../utils/reports";
+import { assessmentRows, filterDates, formatBadges, periodRange, previousYear, reportRecords, strengthRows, summarize } from "../utils/reports";
 import { formatDuration } from "../utils/conditioning";
 import { parseCountdownDate } from "../utils/countdown";
 import ConditioningHistory from "./ConditioningHistory";
@@ -10,11 +9,11 @@ const number = n => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 const dateLabel = day => parseCountdownDate(day)?.toLocaleDateString("en-US", { timeZone: "UTC", dateStyle: "medium" });
 
 export function PeriodPicker({ report }) {
-  const { period, select, custom, edit, range, years, valid, today } = report;
+  const { period, periods, select, custom, edit, range, years, valid, today } = report;
   return (
     <div className="period-picker">
       <label>Reporting period
-        <select value={period} onChange={e => select(e.target.value)}>
+        <select className="max-w-full text-ellipsis" title={report.label} value={period} onChange={e => select(e.target.value)}>
           {Object.entries(periods).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           <optgroup label="Year in review">
             {years.map(y => <option key={y} value={y}>{y}</option>)}
@@ -76,7 +75,7 @@ function Comparison({ stats, prior, range, label }) {
 }
 
 export default function TrainingReport({ report, history, conditioning, assessments }) {
-  const { range, kickoff, today, annual, period, logs, valid } = report;
+  const { range, kickoff, today, annual, period, logs, valid, programTitle } = report;
   const operation = period === "operation";
   const baseline = periodRange("baseline", today, kickoff);
   const stats = summarize(logs, report.conditioning, report.assessments);
@@ -92,7 +91,7 @@ export default function TrainingReport({ report, history, conditioning, assessme
   if (!valid) return <p role="alert">Correct the reporting dates above to view your report.</p>;
 
   return (
-    <section className="panel training-report" aria-label="Training report">
+    <section className="panel training-report [overflow-wrap:anywhere]" aria-label="Training report">
       <div className="report-head">
         <div>
           <h2>{title}</h2>
@@ -101,7 +100,7 @@ export default function TrainingReport({ report, history, conditioning, assessme
         </div>
         <button onClick={() => window.print()}>Print / Save PDF</button>
       </div>
-      <p>Operation Second Chapter starts {dateLabel(kickoff)}. Baseline week runs {dateLabel(baseline.start)} to {dateLabel(baseline.end)}.</p>
+      <p>{programTitle} starts {dateLabel(kickoff)}. Baseline week runs {dateLabel(baseline.start)} to {dateLabel(baseline.end)}.</p>
       <dl className="report-numbers">
         {[[stats.volume, "Volume (lb)"], [Number((stats.volume/2000).toFixed(2)), "US tons"], [days.size, "Training days"],
           [stats.sets,"Sets"], [stats.longest,"Best streak (days)"], [records.length,"New bests"]].map(([value,label]) =>
@@ -133,7 +132,7 @@ export default function TrainingReport({ report, history, conditioning, assessme
         </div>}
       </div>
       {strength.length > 0 && <div className="report-table">
-        <h3>Operation progress by exercise</h3>
+        <h3>{programTitle} / Progress by exercise</h3>
         <p>Last effort in baseline week compared with the latest since kickoff. Volume includes all sets for that exercise.</p>
         <table><thead><tr><th>Exercise</th><th>Baseline</th><th>Latest</th><th>Change</th></tr></thead>
           <tbody>{strength.map(({ key, name, metric, baseline, latest }) => {
@@ -150,7 +149,7 @@ export default function TrainingReport({ report, history, conditioning, assessme
         <h3>Personal bests</h3>
         <ul className="best-list">{records.map((r,i) => <li key={i}>
           {dateLabel(r.day)} / {r.name} / {r.metric === "hold" ? formatDuration(r.value) + " hold" : number(r.value) + " lb volume"}
-          <strong>{r.badges.join(" / ")}</strong>
+          <strong>{formatBadges(r.badges, programTitle)}</strong>
         </li>)}</ul>
       </div>}
       <ConditioningHistory logs={report.conditioning} />

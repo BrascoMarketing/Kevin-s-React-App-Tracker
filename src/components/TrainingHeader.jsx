@@ -1,7 +1,8 @@
 import { Cog6ToothIcon, CheckIcon } from "@heroicons/react/24/solid";
 import { getCountdownDays } from "../utils/countdown";
+import ProfileBadge from "./ProfileBadge";
 
-export default function TrainingHeader({ date, onSelectDate, schedule, logs, countdownDate, openProfile, openAmbient, openSettings }) {
+export default function TrainingHeader({ profile, date, onSelectDate, schedule, logs, countdownDate, openProfile, openAmbient, openSettings }) {
   const logged = new Set(logs.filter(log => log.completed).map(log => new Date(log.date).toDateString()));
   const remaining = getCountdownDays(countdownDate, date);
   return (
@@ -9,8 +10,8 @@ export default function TrainingHeader({ date, onSelectDate, schedule, logs, cou
       <div className="masthead">
         <img src={import.meta.env.BASE_URL + "summit.svg"} alt="" width="76" height="48" />
         <div>
-          <h1>Operation Second Chapter</h1>
-          <p>Physical readiness</p>
+          <h1>{profile.title}</h1>
+          {profile.subtitle && <p>{profile.subtitle}</p>}
         </div>
         <button className="ambient-launch" onClick={openAmbient} title="Ambient Mode" aria-label="Ambient Mode" aria-haspopup="dialog">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
@@ -22,7 +23,8 @@ export default function TrainingHeader({ date, onSelectDate, schedule, logs, cou
           <Cog6ToothIcon width="24" aria-hidden="true" />
         </button>
         <button className="profile-launch" onClick={openProfile} title="Profile and backups" aria-label="Profile and backups" aria-haspopup="dialog">
-          <span>KA</span><b>Kevin Adams</b>
+          <ProfileBadge name={profile.displayName} />
+          <b>{profile.displayName || "Profile"}</b>
         </button>
       </div>
       <ol className="training-week" aria-label="Selected week">

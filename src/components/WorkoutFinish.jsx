@@ -1,10 +1,11 @@
 ﻿import { useState } from "react";
 import MissionComplete from "./MissionComplete";
 import { sessionHighlights } from "../utils/sessionHighlights";
+import { DEFAULT_TITLE } from "../utils/profile";
 import { saveConditioningResult } from "../utils/conditioning";
 import { BurpeeTimer, HiitTimer } from "./ConditioningTimers";
 
-export default function WorkoutFinish({ date, weekday, category, strengthLogs, history, kickoff, ready, settings, onLogsChange }) {
+export default function WorkoutFinish({ date, weekday, category, strengthLogs, history, kickoff, programTitle = DEFAULT_TITLE, ready, settings, onLogsChange }) {
   const [session, setSession] = useState(null);
   const [error, setError] = useState("");
   const hiit = Boolean(settings.days[weekday]);
@@ -45,7 +46,7 @@ export default function WorkoutFinish({ date, weekday, category, strengthLogs, h
   if (session?.phase === "summary") {
     return (
       <section className="panel recap">
-        <MissionComplete session={session} onClose={() => setSession(null)} />
+        <MissionComplete session={session} programTitle={programTitle} onClose={() => setSession(null)} />
       </section>
     );
   }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { annualArchive } from "../src/utils/backup.js";
 import { sessionHighlights } from "../src/utils/sessionHighlights.js";
 import {
-  assessmentRows, filterDates, kickoffDefault, periodRange, previousYear, reportRecords,
+  assessmentRows, filterDates, formatBadges, kickoffDefault, periodRange, previousYear, reportRecords,
   shift, strengthRows, summarize,
 } from "../src/utils/reports.js";
 
@@ -43,12 +43,25 @@ test("personal bests use independent histories and ignore first attempts, ties a
   const future = effort("2027-01-12", 200);
   const all = [...history, future];
   const recap = sessionHighlights(latest.date, "Pull", [latest], all);
-  assert.deepEqual(recap.records[0].badges, ["2027", "Operation Second Chapter"]);
+  assert.deepEqual(recap.records[0].badges, ["2027", "operation"]);
   const rows = reportRecords(all, period("ytd"), kickoffDefault);
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0].badges, recap.records[0].badges);
   assert.equal(sessionHighlights(future.date, "Pull", [future], all).records[0].badges.length, 3);
   assert.deepEqual(sessionHighlights(future.date, "Pull", [effort("2027-01-12",130)], all).records, []);
+});
+
+test("a program rename changes badge labels without merging annual and all-time records", () => {
+  const [record] = reportRecords(history, period("ytd"), kickoffDefault);
+  assert.equal(formatBadges(record.badges, "Spring training"), "2027 / Spring training");
+  assert.equal(formatBadges(record.badges, "2027"), "2027 / 2027 (program)");
+  assert.equal(formatBadges(record.badges, "All-time"), "2027 / All-time (program)");
+
+  const best = effort("2027-01-03", 160);
+  const recap = sessionHighlights(best.date, "Pull", [best], history);
+  const [row] = reportRecords([...history, best], period("ytd", "2027-01-03"), kickoffDefault);
+  assert.deepEqual(row.badges, recap.records[0].badges);
+  assert.equal(formatBadges(row.badges, "All-time"), "All-time / 2027 / All-time (program)");
 });
 
 test("days count once across activity types, including standalone assessments", () => {

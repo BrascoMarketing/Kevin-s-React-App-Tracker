@@ -2,9 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-.modal-backdrop {
-    margin: 0 !important;
-}
 button.completion {
     display: block;
     margin-right: 0;

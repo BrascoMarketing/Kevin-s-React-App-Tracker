@@ -1,0 +1,37 @@
+html:has(.profile-modal[open]) { overflow: hidden; }
+.dashboard > dialog.profile-modal {
+  width: min(840px, 96vw);
+  max-width: none;
+  max-height: 92dvh;
+  margin: auto;
+  padding: clamp(16px, 3vw, 28px);
+  overscroll-behavior: contain;
+  background: #101a25;
+  color: #f4f7fb;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 24px 80px #0009;
+}
+.profile-modal::backdrop { background: #02070dd9; }
+.profile-form { display: grid; align-content: start; gap: 12px; }
+.profile-form label {
+  display: grid;
+  gap: 4px;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.profile-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #52677d;
+  background: #080f17;
+  font-size: 1rem;
+  font-weight: 400;
+  color-scheme: dark;
+}
+.profile-form p { margin-top: -6px; }
+.profile-form .profile-badge { color: var(--lime); }
+.profile-modal :is(input,select) { min-width: 0; max-width: 100%; accent-color: var(--lime); }

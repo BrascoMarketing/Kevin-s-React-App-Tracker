@@ -63,7 +63,11 @@ All stored categories will appear in this component along with the editable exer
 
 ### UserProfileModal
 
-Modal to enter body weight for calculation and prepopulation for body weight exercises
+Open **Profile and backups** from the initials or person icon in the header. Edit your display name, app title and optional subtitle, then select **Save**. The initials come from the first and last words of your name. Clear the name to show a person icon or clear the title to use **Fitness Tracker**.
+
+Existing installations keep their original header on upgrade. Renaming the tracker updates the dashboard, browser tab, reports and personal best labels while preserving your workout history. The same popup also manages body weight, the program start date and the countdown.
+
+Each browser profile stores one tracker locally. Full backups include the saved profile. Restoring a backup made before these fields were added keeps your current name, title and subtitle.
 
 ### VolumeChart
 

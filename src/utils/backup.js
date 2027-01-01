@@ -2,7 +2,7 @@ import { loadConditioning, loadConditioningLogs } from "./conditioning.js";
 import { localDateString } from "./assessments.js";
 import { dayKey } from "./reports.js";
 
-export function fullBackup(kickoff, countdownDate, assessments) {
+export function fullBackup(kickoff, countdownDate, assessments, profile) {
   const load = (key, fallback) => JSON.parse(localStorage.getItem(key) || fallback);
   return {
     exercises: load("exercises", "{}"),
@@ -14,6 +14,7 @@ export function fullBackup(kickoff, countdownDate, assessments) {
     countdownDate, kickoff, conditioning: loadConditioning(),
     conditioningLogs: loadConditioningLogs(), assessments,
     couchTo5k: load("couchTo5k", "[]"),
+    profile,
   };
 }
 

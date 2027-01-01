@@ -37,7 +37,7 @@ function StatsRow({ exercise, records, resistance }) {
   );
 }
 
-export default function FitnessAssessments({ data, onSave, onEdit }) {
+export default function FitnessAssessments({ programTitle, data, onSave, onEdit }) {
   const [filter, setFilter] = useState("");
   const active = availableAssessments(data.exercises);
   const names = new Map(data.exercises.map((exercise) => [exercise.id, exercise.name]));
@@ -62,7 +62,7 @@ export default function FitnessAssessments({ data, onSave, onEdit }) {
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-xl font-bold">Fitness Assessments</h2>
-          <p className="text-sm text-gray-300">Operation Second Chapter — Personal Performance Benchmarks.</p>
+          <p className="text-sm text-gray-300 [overflow-wrap:anywhere]">{programTitle} — Personal Performance Benchmarks.</p>
         </div>
         <button className={assessmentButton} disabled={!active.length} onClick={() => onEdit({ kind: "record" })}>
           Log Assessment
