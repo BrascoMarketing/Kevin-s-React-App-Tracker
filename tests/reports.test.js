@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { annualArchive } from "../src/utils/backup.js";
 import { sessionHighlights } from "../src/utils/sessionHighlights.js";
 import {
-  assessmentRows, filterDates, formatBadges, kickoffDefault, periodRange, previousYear, reportRecords,
+  assessmentRows, filterDates, formatBadges, getWeeklyVolumeData, kickoffDefault, periodRange, previousYear, reportRecords,
   shift, strengthRows, summarize,
 } from "../src/utils/reports.js";
 
@@ -16,6 +16,17 @@ const history = [
   effort("2026-12-12", 150), effort("2026-12-13", 110), effort("2026-12-31", 120),
   effort("2027-01-01", 100), effort("2027-01-02", 130),
 ];
+
+test("Sunday summary keeps Monday through Saturday in order across New Year's Day", () => {
+  const logs = [
+    effort("2027-01-01", 100), effort("2026-12-28", 150), effort("2027-01-01", 20),
+    effort("2026-12-29", 80), effort("2026-12-27", 70), effort("2027-01-03", 90),
+  ];
+  assert.deepEqual(getWeeklyVolumeData(logs, new Date(2027, 0, 3)), {
+    labels: ["12-28", "12-29", "12-30", "12-31", "1-1", "1-2"],
+    volumes: [1500, 800, 0, 0, 1200, 0],
+  });
+});
 
 test("kickoff is Sunday, immediately after the seven-day baseline", () => {
   assert.deepEqual(period("baseline"), { start: "2026-12-06", end: "2026-12-12" });

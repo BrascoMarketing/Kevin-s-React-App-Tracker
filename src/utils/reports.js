@@ -14,6 +14,33 @@ export function shift(day, offset) {
   return date.toISOString().slice(0, 10);
 }
 
+export function getWeeklyVolumeData(savedLogs, viewedDate) {
+  const monday = new Date(viewedDate);
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  monday.setHours(0, 0, 0, 0);
+
+  // Preserve Monday through Saturday in calendar order, even across New Year's Day.
+  const volumeByDay = new Map();
+  for (let offset = 0; offset < 6; offset++) {
+    const day = new Date(monday);
+    day.setDate(monday.getDate() + offset);
+    volumeByDay.set(day.getTime(), 0);
+  }
+
+  for (const log of savedLogs) {
+    const day = new Date(log.date).setHours(0, 0, 0, 0);
+    if (volumeByDay.has(day)) {
+      volumeByDay.set(day, volumeByDay.get(day) + getWorkoutVolume(log.sets));
+    }
+  }
+
+  const labels = Array.from(volumeByDay.keys(), timestamp => {
+    const date = new Date(timestamp);
+    return `${date.getMonth() + 1}-${date.getDate()}`;
+  });
+  return { labels, volumes: [...volumeByDay.values()] };
+}
+
 export function periodRange(period, today, kickoff, custom) {
   const year = Number(today.slice(0, 4));
   const end = today;

@@ -7,7 +7,7 @@ import { hasExtras } from "../data/trainingSchedule";
 import { formatDuration } from "../utils/conditioning";
 import { describeWorkoutSet, getWorkoutVolume, hasVolumeSets, isTimedSet } from "../utils/workoutSets";
 import { getCategoryColor } from "../utils/categoryColors";
-import { formatBadges } from "../utils/reports";
+import { formatBadges, getWeeklyVolumeData } from "../utils/reports";
 import { useRef, useState } from "react";
 import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, CalendarDaysIcon, PlusIcon, TrashIcon, TrophyIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
 import { Line } from 'react-chartjs-2';
@@ -562,58 +562,6 @@ function SetLogger({ onAddSet, timed, useBodyweight, userBodyWeight }) {
       </button>
     </form>
   );
-}
-
-// Calculate weekly volume data for a given week (Monday to Saturday)
-function getWeeklyVolumeData(savedLogs, viewedDate) {
-  const volumeByDate = {};
-
-  // Get the start of the week (Monday) relative to viewedDate (Sunday)
-  const dayOfWeek = viewedDate.getDay();
-  const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-  const startOfWeek = new Date(viewedDate);
-  startOfWeek.setDate(viewedDate.getDate() - daysToMonday);
-  startOfWeek.setHours(0, 0, 0, 0); // Start at midnight
-
-  // Initialize the 6 days (Monday to Saturday)
-  for (let i = 0; i < 6; i++) {
-    const currentDay = new Date(startOfWeek);
-    currentDay.setDate(startOfWeek.getDate() + i);
-    const formattedDate = `${currentDay.getMonth() + 1}-${currentDay.getDate()}`;
-    volumeByDate[formattedDate] = 0;
-  }
-
-  // Filter logs for the past week (Monday to Saturday)
-  const weekStartTimestamp = startOfWeek.getTime();
-  const weekEndTimestamp = new Date(startOfWeek);
-  weekEndTimestamp.setDate(startOfWeek.getDate() + 5);
-  weekEndTimestamp.setHours(23, 59, 59, 999); // End at the last moment of Saturday
-
-  const weeklyLogs = savedLogs.filter((log) => {
-    const logDate = new Date(log.date);
-    return logDate.getTime() >= weekStartTimestamp && logDate.getTime() <= weekEndTimestamp.getTime();
-  });
-
-  // Sum the volume for each day
-  weeklyLogs.forEach((log) => {
-    const date = new Date(log.date);
-    const formattedDate = `${date.getMonth() + 1}-${date.getDate()}`;
-    const totalVolume = getWorkoutVolume(log.sets);
-    volumeByDate[formattedDate] = (volumeByDate[formattedDate] || 0) + totalVolume;
-  });
-
-  // Prepare chart data
-  const sortedDates = Object.keys(volumeByDate).sort((a, b) => {
-    const [monthA, dayA] = a.split('-').map(Number);
-    const [monthB, dayB] = b.split('-').map(Number);
-    return new Date(startOfWeek.getFullYear(), monthA - 1, dayA) - new Date(startOfWeek.getFullYear(), monthB - 1, dayB);
-  });
-  const volumes = sortedDates.map((date) => volumeByDate[date]);
-
-  return {
-    labels: sortedDates,
-    volumes,
-  };
 }
 
 // Calculate total volume for a specific week
